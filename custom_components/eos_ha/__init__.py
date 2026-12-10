@@ -7,22 +7,28 @@ import logging
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, ServiceCall
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.event import async_track_time_change
 
 from .api import EosApi, EosError
 from .const import (
     CONF_HOST,
     CONF_PLANES,
     CONF_PORT,
+    CONF_PRICE_SOURCE,
     CONF_PUSHED,
+    CONF_PV_SOURCE,
     DOMAIN,
     PLATFORMS,
+    PRICE_HA_TARIFF,
+    PV_SOLCAST,
     SERVICE_RUN_OPTIMIZATION,
 )
 from .coordinator import EosCoordinator
 from .eos_config import build_config_writes
 from .parse import series_rows
+from .sync import async_sync_and_plan
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -57,7 +63,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    if _uses_ha_forecasts(entry):
+        async def _hourly(_now) -> None:  # type: ignore[no-untyped-def]
+            await async_sync_and_plan(hass, entry, api)
+
+        entry.async_on_unload(async_track_time_change(hass, _hourly, minute=5, second=0))
+        entry.async_create_background_task(
+            hass, async_sync_and_plan(hass, entry, api), "eos_ha_initial_sync"
+        )
     return True
+
+
+def _uses_ha_forecasts(entry: ConfigEntry) -> bool:
+    return entry.data.get(CONF_PV_SOURCE) == PV_SOLCAST or (
+        entry.data.get(CONF_PRICE_SOURCE) == PRICE_HA_TARIFF
+    )
 
 
 async def _push_wizard_config(hass: HomeAssistant, entry: ConfigEntry, api: EosApi) -> None:

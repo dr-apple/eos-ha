@@ -59,6 +59,25 @@
       "summary": {
         "title": "Zusammenfassung",
         "description": "Server: {server}\nStandort: {location}\nPV: {pv}\nAkku: {battery}\nStrompreis: {prices}\nEinspeisung: {feed_in}\nVerbrauch: {load}\n\nMit „Absenden“ werden diese Werte in den EOS-Server geschrieben."
+      },
+      "ha_tariff": {
+        "title": "§14a-Tarif aus Home Assistant",
+        "description": "Der Arbeitspreis-Helfer enthält das HT-Netzentgelt. Die Netzentgelte je Stufe bestimmen den Preis je Stunde (Winter Okt–Mär: HT 18–22 Uhr, NT 0–6 Uhr, sonst ST).",
+        "data": {
+          "price_base_entity": "Arbeitspreis-Helfer (€/kWh)",
+          "nne_ht": "Netzentgelt HT (€/kWh)",
+          "nne_st": "Netzentgelt ST (€/kWh)",
+          "nne_nt": "Netzentgelt NT (€/kWh)"
+        }
+      },
+      "solcast": {
+        "title": "PV-Prognose",
+        "description": "Solcast-Sensoren aus Home Assistant nutzen (heute und morgen). Ohne Solcast wird die Akkudoktor-Prognose verwendet, die in EOS 0.4.0rc5 derzeit fehlschlägt.",
+        "data": {
+          "use_solcast": "Solcast aus Home Assistant nutzen",
+          "solcast_today": "Solcast-Sensor heute",
+          "solcast_tomorrow": "Solcast-Sensor morgen"
+        }
       }
     },
     "error": {

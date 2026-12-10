@@ -31,3 +31,24 @@ CONF_PUSHED = "config_pushed"
 PRICE_ENERGYCHARTS = "energycharts"
 PRICE_AKKUDOKTOR = "akkudoktor"
 PRICE_FIXED = "fixed"
+
+# Forecast sync (version 0.2.0)
+CONF_PV_SOURCE = "pv_source"
+PV_SOLCAST = "solcast"
+PV_AKKUDOKTOR = "akkudoktor"
+CONF_SOLCAST_TODAY = "solcast_today"
+CONF_SOLCAST_TOMORROW = "solcast_tomorrow"
+DEFAULT_SOLCAST_TODAY = "sensor.solcast_pv_forecast_prognose_heute"
+DEFAULT_SOLCAST_TOMORROW = "sensor.solcast_pv_forecast_prognose_morgen"
+
+PRICE_HA_TARIFF = "ha_tariff"
+CONF_PRICE_BASE_ENTITY = "price_base_entity"
+CONF_NNE_HT = "nne_ht"
+CONF_NNE_ST = "nne_st"
+CONF_NNE_NT = "nne_nt"
+DEFAULT_PRICE_BASE_ENTITY = "input_number.aktueller_strom_arbeitspreis_pro_kwh"
+DEFAULT_NNE_HT = 0.0878
+DEFAULT_NNE_ST = 0.0670
+DEFAULT_NNE_NT = 0.0182
+
+SYNC_HOURS = 48

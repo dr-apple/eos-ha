@@ -13,6 +13,8 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
+    EntitySelector,
+    EntitySelectorConfig,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
@@ -21,6 +23,22 @@ from homeassistant.helpers.selector import (
 
 from .api import EosApi, EosError
 from .const import (
+    CONF_NNE_HT,
+    CONF_NNE_NT,
+    CONF_NNE_ST,
+    CONF_PRICE_BASE_ENTITY,
+    CONF_PV_SOURCE,
+    CONF_SOLCAST_TODAY,
+    CONF_SOLCAST_TOMORROW,
+    DEFAULT_NNE_HT,
+    DEFAULT_NNE_NT,
+    DEFAULT_NNE_ST,
+    DEFAULT_PRICE_BASE_ENTITY,
+    DEFAULT_SOLCAST_TODAY,
+    DEFAULT_SOLCAST_TOMORROW,
+    PRICE_HA_TARIFF,
+    PV_AKKUDOKTOR,
+    PV_SOLCAST,
     CONF_ANNUAL_CONSUMPTION_KWH,
     CONF_BATTERY,
     CONF_FEED_IN_EUR_KWH,
@@ -45,6 +63,7 @@ PRICE_OPTIONS = [
     SelectOptionDict(value=PRICE_ENERGYCHARTS, label="Börsenpreis DE-LU (Energy-Charts)"),
     SelectOptionDict(value=PRICE_AKKUDOKTOR, label="Börsenpreis (Akkudoktor)"),
     SelectOptionDict(value=PRICE_FIXED, label="Fester Strompreis"),
+    SelectOptionDict(value=PRICE_HA_TARIFF, label="§14a-Tarif aus Home Assistant (Solcast-Sync)"),
 ]
 
 
@@ -208,7 +227,9 @@ class EosConfigFlow(ConfigFlow, domain=DOMAIN):
             self._data[CONF_PRICE_SOURCE] = user_input[CONF_PRICE_SOURCE]
             self._data[CONF_FIXED_PRICE_EUR_KWH] = user_input[CONF_FIXED_PRICE_EUR_KWH]
             self._data[CONF_FEED_IN_EUR_KWH] = user_input[CONF_FEED_IN_EUR_KWH]
-            return await self.async_step_load()
+            if user_input[CONF_PRICE_SOURCE] == PRICE_HA_TARIFF:
+                return await self.async_step_ha_tariff()
+            return await self.async_step_solcast()
 
         return self.async_show_form(
             step_id="prices",
@@ -231,6 +252,67 @@ class EosConfigFlow(ConfigFlow, domain=DOMAIN):
             description_placeholders={
                 "fixed_hint": "Wird nur bei „Fester Strompreis“ verwendet.",
             },
+        )
+
+    # 5a. §14a tariff from Home Assistant (only when chosen above) ----------
+
+    async def async_step_ha_tariff(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        if user_input is not None:
+            self._data[CONF_PRICE_BASE_ENTITY] = user_input[CONF_PRICE_BASE_ENTITY]
+            self._data[CONF_NNE_HT] = user_input[CONF_NNE_HT]
+            self._data[CONF_NNE_ST] = user_input[CONF_NNE_ST]
+            self._data[CONF_NNE_NT] = user_input[CONF_NNE_NT]
+            return await self.async_step_solcast()
+
+        return self.async_show_form(
+            step_id="ha_tariff",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_PRICE_BASE_ENTITY, default=DEFAULT_PRICE_BASE_ENTITY
+                    ): EntitySelector(EntitySelectorConfig(domain=["input_number", "sensor"])),
+                    vol.Required(CONF_NNE_HT, default=DEFAULT_NNE_HT): vol.All(
+                        vol.Coerce(float), vol.Range(0, 1)
+                    ),
+                    vol.Required(CONF_NNE_ST, default=DEFAULT_NNE_ST): vol.All(
+                        vol.Coerce(float), vol.Range(0, 1)
+                    ),
+                    vol.Required(CONF_NNE_NT, default=DEFAULT_NNE_NT): vol.All(
+                        vol.Coerce(float), vol.Range(0, 1)
+                    ),
+                }
+            ),
+        )
+
+    # 5b. PV forecast: Solcast from Home Assistant or the Akkudoktor service ----
+
+    async def async_step_solcast(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        if user_input is not None:
+            if user_input["use_solcast"]:
+                self._data[CONF_PV_SOURCE] = PV_SOLCAST
+                self._data[CONF_SOLCAST_TODAY] = user_input[CONF_SOLCAST_TODAY]
+                self._data[CONF_SOLCAST_TOMORROW] = user_input[CONF_SOLCAST_TOMORROW]
+            else:
+                self._data[CONF_PV_SOURCE] = PV_AKKUDOKTOR
+            return await self.async_step_load()
+
+        return self.async_show_form(
+            step_id="solcast",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("use_solcast", default=True): bool,
+                    vol.Required(CONF_SOLCAST_TODAY, default=DEFAULT_SOLCAST_TODAY): EntitySelector(
+                        EntitySelectorConfig(domain="sensor")
+                    ),
+                    vol.Required(CONF_SOLCAST_TOMORROW, default=DEFAULT_SOLCAST_TOMORROW): EntitySelector(
+                        EntitySelectorConfig(domain="sensor")
+                    ),
+                }
+            ),
         )
 
     # 6. Household load -------------------------------------------------------
@@ -268,7 +350,10 @@ class EosConfigFlow(ConfigFlow, domain=DOMAIN):
             description_placeholders={
                 "server": f"{self._data[CONF_HOST]}:{self._data[CONF_PORT]}",
                 "location": f"{self._data[CONF_LATITUDE]:.4f}, {self._data[CONF_LONGITUDE]:.4f}",
-                "pv": f"{len(self._planes)} Fläche(n), {pv_total_kwp:g} kWp",
+                "pv": (
+                    f"{len(self._planes)} Fläche(n), {pv_total_kwp:g} kWp, "
+                    + ("Solcast aus Home Assistant" if self._data.get(CONF_PV_SOURCE) == PV_SOLCAST else "Akkudoktor-Prognose")
+                ),
                 "battery": (
                     f"{battery['capacity_wh']} Wh, Laden {battery['max_charge_w']} W, "
                     f"Entladen {battery['max_discharge_w']} W, "

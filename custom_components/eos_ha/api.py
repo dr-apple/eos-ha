@@ -60,6 +60,10 @@ class EosApi:
         """Write one configuration value, e.g. path 'devices/inverters'."""
         await self._request("PUT", f"/v1/config/{path}", json_body=value)
 
+    async def put_import(self, provider: str, body: dict[str, Any]) -> None:
+        """Import a forecast or price series, e.g. provider 'PVForecastImport'."""
+        await self._request("PUT", f"/v1/prediction/import/{provider}", json_body=body)
+
     async def run(self) -> dict[str, Any] | None:
         """Start an optimization run and return the resulting plan."""
         return await self._request(

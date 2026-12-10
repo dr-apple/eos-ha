@@ -34,6 +34,7 @@ def _register_eos(mock, *, put_fail_path: str | None = None) -> None:
     if put_fail_path:
         mock.put(f"{BASE}/v1/config/{put_fail_path}", status=400, json={"detail": "refused"})
     mock.put(re.compile(re.escape(f"{BASE}/v1/config/") + r".*"), json={})
+    mock.put(re.compile(re.escape(f"{BASE}/v1/prediction/import/") + r".*"), json={})
 
 
 @pytest.fixture
@@ -52,7 +53,9 @@ def _entry() -> MockConfigEntry:
     )
 
 
-async def _walk_wizard(hass, *, second_plane=False, capacity=10000, price="energycharts"):
+async def _walk_wizard(
+    hass, *, second_plane=False, capacity=10000, price="energycharts", solcast=False
+):
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_HOST: "eos.test", CONF_PORT: 8503}
@@ -89,6 +92,26 @@ async def _walk_wizard(hass, *, second_plane=False, capacity=10000, price="energ
         result["flow_id"],
         {"price_source": price, "fixed_price_eur_kwh": 0.30, "feed_in_eur_kwh": 0.08},
     )
+    if price == "ha_tariff":
+        assert result["step_id"] == "ha_tariff"
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {
+                "price_base_entity": "input_number.aktueller_strom_arbeitspreis_pro_kwh",
+                "nne_ht": 0.0878,
+                "nne_st": 0.0670,
+                "nne_nt": 0.0182,
+            },
+        )
+    assert result["step_id"] == "solcast"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {
+            "use_solcast": solcast,
+            "solcast_today": "sensor.solcast_pv_forecast_prognose_heute",
+            "solcast_tomorrow": "sensor.solcast_pv_forecast_prognose_morgen",
+        },
+    )
     assert result["step_id"] == "load"
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"annual_consumption_kwh": 3500}
@@ -114,6 +137,16 @@ async def test_wizard_supports_several_pv_planes(hass: HomeAssistant, eos_mock) 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert len(result["data"]["planes"]) == 2
     assert result["data"]["planes"][1]["azimuth"] == 90
+
+
+async def test_wizard_ha_tariff_and_solcast_are_stored(hass: HomeAssistant, eos_mock) -> None:
+    result = await _walk_wizard(hass, price="ha_tariff", solcast=True)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    data = result["data"]
+    assert data["price_source"] == "ha_tariff"
+    assert data["nne_ht"] == 0.0878
+    assert data["pv_source"] == "solcast"
+    assert data["solcast_today"] == "sensor.solcast_pv_forecast_prognose_heute"
 
 
 async def test_wizard_zero_capacity_means_no_battery(hass: HomeAssistant, eos_mock) -> None:
@@ -209,3 +242,50 @@ async def test_unreachable_eos_retries_setup(hass: HomeAssistant, aioclient_mock
     entry.add_to_hass(hass)
     assert not await hass.config_entries.async_setup(entry.entry_id)
     assert entry.state.name == "SETUP_RETRY"
+
+
+async def test_sync_pushes_solcast_pv_and_tariff_prices(hass: HomeAssistant, eos_mock) -> None:
+    from datetime import timedelta
+
+    from homeassistant.helpers.aiohttp_client import async_get_clientsession
+    from homeassistant.util import dt as dt_util
+
+    from custom_components.eos_ha.api import EosApi
+    from custom_components.eos_ha.forecast import floor_to_hour
+    from custom_components.eos_ha.sync import async_sync_forecasts
+
+    start = floor_to_hour(dt_util.now())
+    hourly = [
+        {"period_start": (start + timedelta(hours=i)).isoformat(), "pv_estimate": 0.5}
+        for i in range(30)
+    ]
+    hass.states.async_set("sensor.solcast_pv_forecast_prognose_heute", "1", {"detailedHourly": hourly})
+    hass.states.async_set("sensor.solcast_pv_forecast_prognose_morgen", "0", {"detailedHourly": []})
+    hass.states.async_set("input_number.aktueller_strom_arbeitspreis_pro_kwh", "0.247")
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="EOS",
+        data={
+            CONF_HOST: "eos.test",
+            CONF_PORT: 8503,
+            "pv_source": "solcast",
+            "solcast_today": "sensor.solcast_pv_forecast_prognose_heute",
+            "solcast_tomorrow": "sensor.solcast_pv_forecast_prognose_morgen",
+            "price_source": "ha_tariff",
+            "price_base_entity": "input_number.aktueller_strom_arbeitspreis_pro_kwh",
+            "nne_ht": 0.0878,
+            "nne_st": 0.0670,
+            "nne_nt": 0.0182,
+        },
+        unique_id="eos.test:8503",
+    )
+    entry.add_to_hass(hass)
+    api = EosApi(async_get_clientsession(hass), BASE)
+
+    assert await async_sync_forecasts(hass, entry, api) is True
+
+    imports = [c for c in eos_mock.mock_calls if c[0] == "PUT" and "/prediction/import/" in str(c[1])]
+    urls = [str(c[1]) for c in imports]
+    assert f"{BASE}/v1/prediction/import/PVForecastImport" in urls
+    assert f"{BASE}/v1/prediction/import/ElecPriceImport" in urls

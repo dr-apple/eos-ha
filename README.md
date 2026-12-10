@@ -12,6 +12,8 @@ Sie liest den Plan über die REST-API von EOS aus und stellt ihn als Entitäten 
   3. PV-Flächen: Peakleistung, Neigung, Ausrichtung, AC-Leistung des Wechselrichters, beliebig viele Flächen
   4. Akku und Wechselrichter (0 Wh = kein Akku): Kapazität, Lade- und Entladeleistung, Ladestand-Grenzen, AC-Ladeleistung
   5. Strompreis (Energy-Charts, Akkudoktor oder fester Preis) und Einspeisevergütung
+  5a. Bei „§14a-Tarif aus Home Assistant“: Arbeitspreis-Helfer und die Netzentgelte HT, ST, NT
+  5b. PV-Prognose: Solcast-Sensoren aus Home Assistant (heute und morgen), alternativ Akkudoktor
   6. Haushaltsverbrauch pro Jahr
   7. Zusammenfassung, danach werden die Werte einmalig in den EOS-Server geschrieben
   Werte, die du später in der EOS-Oberfläche änderst, werden beim Neustart nicht überschrieben.
@@ -34,9 +36,17 @@ Sie liest den Plan über die REST-API von EOS aus und stellt ihn als Entitäten 
 2. Integration installieren und Home Assistant neu starten.
 3. Einstellungen → Geräte & Dienste → Integration hinzufügen → „Akkudoktor EOS“.
 
+## Solcast- und §14a-Sync (ab 0.2.0)
+
+Stündlich (5 Minuten nach der vollen Stunde) und einmal beim Start übernimmt die Integration:
+
+- **PV-Prognose:** Die stündlichen Werte der Solcast-Sensoren (`detailedHourly`, heute und morgen) werden als Watt je Stunde an EOS geschrieben. Lücken werden nicht mit Null gefüllt. Reicht die Prognose nicht für 24 Stunden, wird nichts geschrieben.
+- **§14a-Strompreis:** Der Arbeitspreis aus dem HA-Helfer wird je Stunde um das passende Netzentgelt angepasst. Winter (Okt–Mär): HT 18–22 Uhr, NT 0–6 Uhr, sonst ST. Sommer: durchgehend ST. Das entspricht dem Template-Helfer „Aktueller Strompreis §14a“.
+- Danach startet die Integration eine neue Optimierung in EOS.
+
 ## Bekannte Probleme
 
-- **EOS 0.4.0rc5 mit Akkudoktor-PV-Prognose:** Die Remote-Prognose schlägt im Test fehl. Die API lehnt Ausrichtung 0 ab, und die Antwort passt nicht zum Format, das EOS erwartet (`meta.horizont` fehlt). Dadurch entsteht kein Plan. Der Assistent schreibt die Werte trotzdem korrekt. Sobald EOS das behoben hat, läuft die Optimierung ohne Änderung an dieser Integration.
+- **EOS 0.4.0rc5 mit Akkudoktor-PV-Prognose:** (Mit Solcast-Sync umgehbar.) Die Remote-Prognose schlägt im Test fehl. Die API lehnt Ausrichtung 0 ab, und die Antwort passt nicht zum Format, das EOS erwartet (`meta.horizont` fehlt). Dadurch entsteht kein Plan. Der Assistent schreibt die Werte trotzdem korrekt. Sobald EOS das behoben hat, läuft die Optimierung ohne Änderung an dieser Integration.
 
 ## Hinweise
 

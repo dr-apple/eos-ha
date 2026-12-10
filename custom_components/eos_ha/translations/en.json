@@ -59,6 +59,25 @@
       "summary": {
         "title": "Summary",
         "description": "Server: {server}\nLocation: {location}\nPV: {pv}\nBattery: {battery}\nPrice: {prices}\nFeed-in: {feed_in}\nConsumption: {load}\n\nSubmitting writes these values to the EOS server."
+      },
+      "ha_tariff": {
+        "title": "§14a tariff from Home Assistant",
+        "description": "The working-price helper already contains the HT grid fee. The grid fees per tier set the hourly price (winter Oct–Mar: HT 18–22 h, NT 0–6 h, otherwise ST).",
+        "data": {
+          "price_base_entity": "Working-price helper (€/kWh)",
+          "nne_ht": "Grid fee HT (€/kWh)",
+          "nne_st": "Grid fee ST (€/kWh)",
+          "nne_nt": "Grid fee NT (€/kWh)"
+        }
+      },
+      "solcast": {
+        "title": "PV forecast",
+        "description": "Use the Solcast sensors from Home Assistant (today and tomorrow). Without Solcast, the Akkudoktor forecast is used, which currently fails in EOS 0.4.0rc5.",
+        "data": {
+          "use_solcast": "Use Solcast from Home Assistant",
+          "solcast_today": "Solcast sensor today",
+          "solcast_tomorrow": "Solcast sensor tomorrow"
+        }
       }
     },
     "error": {

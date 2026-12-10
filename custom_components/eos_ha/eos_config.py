@@ -18,8 +18,11 @@ from .const import (
     CONF_LONGITUDE,
     CONF_PLANES,
     CONF_PRICE_SOURCE,
-    PRICE_FIXED,
+    CONF_PV_SOURCE,
     PRICE_ENERGYCHARTS,
+    PRICE_FIXED,
+    PRICE_HA_TARIFF,
+    PV_SOLCAST,
 )
 
 
@@ -47,10 +50,11 @@ def build_config_writes(data: dict[str, Any]) -> list[tuple[str, Any]]:
     battery = data.get(CONF_BATTERY)
     inverter_max_w = sum(int(p["inverter_paco"]) for p in planes)
 
+    pv_provider = "PVForecastImport" if data.get(CONF_PV_SOURCE) == PV_SOLCAST else "PVForecastAkkudoktor"
     writes: list[tuple[str, Any]] = [
         ("general/latitude", float(data[CONF_LATITUDE])),
         ("general/longitude", float(data[CONF_LONGITUDE])),
-        ("pvforecast/provider", "PVForecastAkkudoktor"),
+        ("pvforecast/provider", pv_provider),
         ("pvforecast/planes", plane_list(planes)),
     ]
 
@@ -83,7 +87,10 @@ def build_config_writes(data: dict[str, Any]) -> list[tuple[str, Any]]:
     writes.append(("devices/inverters", {"inverter1": inverter}))
 
     source = data.get(CONF_PRICE_SOURCE)
-    if source == PRICE_FIXED:
+    if source == PRICE_HA_TARIFF:
+        # Hourly values are pushed by the sync in __init__/sync.py, not here.
+        writes.append(("elecprice/provider", "ElecPriceImport"))
+    elif source == PRICE_FIXED:
         writes.append(("elecprice/provider", "ElecPriceFixed"))
         writes.append(
             (
