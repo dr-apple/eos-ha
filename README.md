@@ -4,6 +4,8 @@ Custom-Integration, die den Optimierungsplan des [Akkudoktor-EOS](https://github
 
 Sie liest den Plan über die REST-API von EOS aus und stellt ihn als Entitäten bereit. Die Anzeige als Diagramm übernimmt die Karte [eos-karte](https://github.com/dr-apple/eos-karte).
 
+📺 **Video zur Einrichtung:** [Akkudoktor EOS in Home Assistant einrichten – Schritt für Schritt](https://youtu.be/ijQWGmM4_5A) (inkl. Einrichtungsassistent)
+
 ## Funktionen
 
 - Einrichtungsassistent (Config-Flow) in sieben Schritten:
