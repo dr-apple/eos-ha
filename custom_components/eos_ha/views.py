@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from typing import Any
 
 from homeassistant.components.http import HomeAssistantView
@@ -93,14 +94,25 @@ class EosSettingsView(HomeAssistantView):
         hass.config_entries.async_update_entry(entry, data=new_data)
 
         api = coordinator.api
+        started = time.monotonic()
         try:
             for path, value in build_config_writes(new_data):
+                step = time.monotonic()
                 await api.put_config(path, value)
+                _LOGGER.info("EOS save: PUT %s took %.2fs", path, time.monotonic() - step)
+            step = time.monotonic()
             await api.run()
+            _LOGGER.info("EOS save: run took %.2fs", time.monotonic() - step)
         except EosError as err:
             _LOGGER.warning("Settings saved, but EOS did not accept them: %s", err)
             return self.json_message(f"Gespeichert, aber EOS hat abgelehnt: {err}", status_code=502)
+        step = time.monotonic()
         await coordinator.async_request_refresh()
+        _LOGGER.info(
+            "EOS save: refresh took %.2fs, total %.2fs",
+            time.monotonic() - step,
+            time.monotonic() - started,
+        )
         return self.json({"saved": True, "pushed": new_data.get(CONF_PUSHED, False)})
 
 
