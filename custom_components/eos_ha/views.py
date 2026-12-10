@@ -61,6 +61,7 @@ class EosOverviewView(HomeAssistantView):
                 "total_losses_wh": (solution or {}).get("total_losses_energy_wh"),
                 "instructions": instructions,
                 "rows": series_rows(solution),
+                "suggestions": coordinator.suggestions,
                 "now": dt_util.now().isoformat(),
             }
         )
@@ -126,6 +127,72 @@ class EosSettingsView(HomeAssistantView):
         return self.json({"saved": True, "pushed": new_data.get(CONF_PUSHED, False)})
 
 
+CONTROL_KEYS = (
+    "control_enabled",
+    "control_mode_select",
+    "control_mode_map",
+    "control_stop_button",
+    "control_stop_after_forced",
+    "control_mode_auto",
+    "control_forced_enabled",
+    "control_forced_auto",
+    "control_forced_device",
+)
+
+
+def _control_payload(options: dict[str, Any]) -> dict[str, Any]:
+    return {key: options.get(key) for key in CONTROL_KEYS}
+
+
+def _clean_control(payload: dict[str, Any]) -> dict[str, Any]:
+    """Keep only known keys; entity ids as text, booleans as bool. Raises ValueError."""
+    from .control import parse_mode_map
+
+    clean: dict[str, Any] = {}
+    for key in CONTROL_KEYS:
+        value = payload.get(key)
+        if key.endswith(("_enabled", "_auto", "after_forced")):
+            clean[key] = bool(value)
+        elif key == "control_mode_map":
+            text = str(value or "")
+            for line in text.splitlines():
+                if line.strip() and "=" not in line:
+                    raise ValueError(f"Zuordnung ungültig: „{line.strip()}“ (Format MODUS=Option)")
+            clean[key] = text
+        else:
+            clean[key] = str(value or "").strip() or None
+    if clean["control_enabled"] and not parse_mode_map(clean["control_mode_map"]) and not clean["control_forced_enabled"]:
+        raise ValueError("Steuerung ist an, aber nichts ist eingerichtet")
+    return clean
+
+
+class EosControlView(HomeAssistantView):
+    """Read and change the device-control options (stored in the config entry options)."""
+
+    url = "/api/eos_ha/control"
+    name = "api:eos_ha:control"
+    requires_auth = True
+
+    async def get(self, request):  # type: ignore[no-untyped-def]
+        hass: HomeAssistant = request.app["hass"]
+        entry, _coordinator = _first_coordinator(hass)
+        if entry is None:
+            return self.json_message("EOS is not set up", status_code=503)
+        return self.json(_control_payload(dict(entry.options)))
+
+    async def post(self, request):  # type: ignore[no-untyped-def]
+        hass: HomeAssistant = request.app["hass"]
+        entry, _coordinator = _first_coordinator(hass)
+        if entry is None:
+            return self.json_message("EOS is not set up", status_code=503)
+        try:
+            clean = _clean_control(await request.json())
+        except ValueError as err:
+            return self.json_message(str(err), status_code=400)
+        hass.config_entries.async_update_entry(entry, options={**entry.options, **clean})
+        return self.json({"saved": True})
+
+
 class EosRunView(HomeAssistantView):
     """Start an optimization run now."""
 
@@ -146,4 +213,4 @@ class EosRunView(HomeAssistantView):
         return self.json({"ran": True})
 
 
-VIEWS: tuple[type[HomeAssistantView], ...] = (EosOverviewView, EosSettingsView, EosRunView)
+VIEWS: tuple[type[HomeAssistantView], ...] = (EosOverviewView, EosSettingsView, EosControlView, EosRunView)

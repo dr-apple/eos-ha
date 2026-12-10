@@ -136,3 +136,13 @@ Seit 0.5.0 gibt es in Home Assistant einen Menüpunkt **EOS** in der Seitenleist
 - **Einstellungen:** PV-Flächen, Akku, AC-Laden, fester Preis, Einspeisung und Jahresverbrauch. „Speichern und neu berechnen“ prüft die Werte, schreibt sie in die Integration und an EOS.
 
 Die EOS-App wird dafür nicht mehr gebraucht.
+
+## Steuerung im Panel (ab 0.6.0)
+
+Im Panel gibt es den Tab **Steuerung**. Dort stellst du ein, was EOS umsetzen darf:
+
+- **Akku-Betriebsmodus:** Auswahl-Entität und Zuordnung von EOS-Modus zu Option, z. B. `NON_EXPORT=maximise_self_consumption`.
+- **Zwangsladung (Huawei):** Geräte-ID des Akkus, optional Stopp-Knopf.
+- **Pro Bereich ein Schalter „Automatisch“:** Aus heißt, die Integration zeigt nur einen Vorschlag im Plan-Tab und schaltet nichts.
+
+Die Steuerung ist standardmäßig aus.

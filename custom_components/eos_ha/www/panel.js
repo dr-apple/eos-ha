@@ -10,6 +10,7 @@ class EosHaPanel extends HTMLElement {
     this._tab = "plan";
     this._overview = null;
     this._settings = null;
+    this._control = null;
     this._msg = "";
     this._busy = false;
   }
@@ -21,7 +22,7 @@ class EosHaPanel extends HTMLElement {
 
   async _loadAll() {
     this._loaded = true;
-    await Promise.all([this._loadOverview(), this._loadSettings()]);
+    await Promise.all([this._loadOverview(), this._loadSettings(), this._loadControl()]);
   }
 
   async _call(method, path, body) {
@@ -38,6 +39,67 @@ class EosHaPanel extends HTMLElement {
     try { this._settings = await this._call("GET", "eos_ha/settings"); }
     catch (e) { this._msg = `Einstellungen konnten nicht geladen werden: ${e.message || e}`; }
     this._render();
+  }
+
+  async _loadControl() {
+    try { this._control = await this._call("GET", "eos_ha/control"); }
+    catch (e) { this._msg = `Steuerung konnte nicht geladen werden: ${e.message || e}`; }
+    this._render();
+  }
+
+  _readControl() {
+    const q = (sel) => this.shadowRoot.querySelector(sel);
+    const chk = (sel) => q(sel).checked;
+    return {
+      control_enabled: chk("#c_enabled"),
+      control_mode_select: q("#c_mode_select").value,
+      control_mode_map: q("#c_mode_map").value,
+      control_mode_auto: chk("#c_mode_auto"),
+      control_stop_button: q("#c_stop_button").value,
+      control_stop_after_forced: chk("#c_stop_after"),
+      control_forced_enabled: chk("#c_forced_enabled"),
+      control_forced_device: q("#c_forced_device").value,
+      control_forced_auto: chk("#c_forced_auto"),
+    };
+  }
+
+  async _saveControl() {
+    this._busy = true; this._msg = "Speichere Steuerung …"; this._render();
+    try {
+      await this._call("POST", "eos_ha/control", this._readControl());
+      this._msg = "Steuerung gespeichert.";
+      await this._loadControl(); await this._loadOverview();
+    } catch (e) {
+      const body = e.body || {};
+      this._msg = `Nicht gespeichert: ${body.message || e.message || e}`;
+    }
+    this._busy = false; this._render();
+  }
+
+  _controlTab() {
+    const c = this._control;
+    if (!c) return "<p>Steuerung wird geladen …</p>";
+    const yes = (v) => (v ? "checked" : "");
+    return `
+      <p>Die Steuerung setzt den Plan von EOS auf deine Geräte um. Jeder Bereich hat einen Schalter: <b>Automatisch</b> führt aus, <b>aus</b> zeigt nur einen Vorschlag im Plan-Tab.</p>
+      <h3>Gesamt</h3>
+      <label class="row"><input id="c_enabled" type="checkbox" ${yes(c.control_enabled)}> Gerätesteuerung aktiv</label>
+      <h3>Akku-Betriebsmodus</h3>
+      <div class="grid">
+        <label>Auswahl-Entität<input id="c_mode_select" type="text" value="${esc(c.control_mode_select)}" placeholder="select.batteries_betriebsmodus"></label>
+      </div>
+      <label>Zuordnung EOS-Modus → Option (eine Zeile je Modus, z. B. NON_EXPORT=maximise_self_consumption)
+        <textarea id="c_mode_map" rows="3">${esc(c.control_mode_map)}</textarea></label>
+      <label class="row"><input id="c_mode_auto" type="checkbox" ${yes(c.control_mode_auto)}> Automatisch umschalten</label>
+      <h3>Zwangsladung (Huawei)</h3>
+      <label class="row"><input id="c_forced_enabled" type="checkbox" ${yes(c.control_forced_enabled)}> Zwangsladung nach Plan</label>
+      <div class="grid">
+        <label>Geräte-ID Akku<input id="c_forced_device" type="text" value="${esc(c.control_forced_device)}"></label>
+        <label>Stopp-Knopf (optional)<input id="c_stop_button" type="text" value="${esc(c.control_stop_button)}" placeholder="button.batterien_zwangsladung_stoppen"></label>
+      </div>
+      <label class="row"><input id="c_forced_auto" type="checkbox" ${yes(c.control_forced_auto)}> Automatisch laden (sonst nur Vorschlag)</label>
+      <label class="row"><input id="c_stop_after" type="checkbox" ${yes(c.control_stop_after_forced)}> Nach Zwangsladung den Stopp-Knopf drücken</label>
+      <button id="c_save" class="primary" ${this._busy ? "disabled" : ""}>Steuerung speichern</button>`;
   }
 
   async _run() {
@@ -101,6 +163,9 @@ class EosHaPanel extends HTMLElement {
   _planTab() {
     const o = this._overview;
     if (!o) return "<p>Noch kein Plan. Mit „Neu berechnen“ startest du eine Berechnung.</p>";
+    const sugg = (o.suggestions || []).map((x) =>
+      `<li>${esc(x.kind === "forced" ? "Zwangsladung" : "Akku-Modus")}: ${esc(x.service)} ${esc(JSON.stringify(x.data))}</li>`).join("");
+    const suggBlock = sugg ? `<h3>Vorschläge (nicht automatisch)</h3><ul>${sugg}</ul>` : "";
     const instr = (o.instructions || []).slice(0, 24).map((i) =>
       `<tr><td>${fmtTime(i.time)}</td><td>${esc(i.mode)}</td><td>${fmtNum(i.factor, 1)}</td></tr>`).join("");
     const rows = (o.rows || []).slice(0, 36).map((r) =>
@@ -114,6 +179,7 @@ class EosHaPanel extends HTMLElement {
         <div class="card"><span>Verluste</span><b>${fmtNum(o.total_losses_wh, 0)} Wh</b></div>
         <div class="card"><span>Gültig bis</span><b>${fmtTime(o.valid_until)}</b></div>
       </div>
+      ${suggBlock}
       <h3>Anweisungen</h3>
       <table><tr><th>Zeit</th><th>Modus</th><th>Faktor</th></tr>${instr || "<tr><td colspan=3>keine</td></tr>"}</table>
       <h3>Stündlich</h3>
@@ -181,13 +247,16 @@ class EosHaPanel extends HTMLElement {
       <nav>
         <button data-tab="plan" class="${active("plan")}">Plan</button>
         <button data-tab="settings" class="${active("settings")}">Einstellungen</button>
+        <button data-tab="control" class="${active("control")}">Steuerung</button>
       </nav>
       <div class="msg">${esc(this._msg)}</div>
-      ${this._tab === "plan" ? this._planTab() : this._settingsTab()}`;
+      ${this._tab === "plan" ? this._planTab() : this._tab === "control" ? this._controlTab() : this._settingsTab()}`;
 
     this.shadowRoot.querySelectorAll("nav button").forEach((btn) => btn.addEventListener("click", () => { this._tab = btn.dataset.tab; this._render(); }));
     this.shadowRoot.querySelector("#refresh").addEventListener("click", () => this._loadAll());
     this.shadowRoot.querySelector("#run").addEventListener("click", () => this._run());
+    const csave = this.shadowRoot.querySelector("#c_save");
+    if (csave) csave.addEventListener("click", () => this._saveControl());
     const save = this.shadowRoot.querySelector("#save");
     if (save) save.addEventListener("click", () => this._save());
     const add = this.shadowRoot.querySelector("#add_plane");

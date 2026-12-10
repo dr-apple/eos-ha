@@ -41,6 +41,7 @@ class EosCoordinator(DataUpdateCoordinator[EosData]):
         self.api = api
         self._last_mode: str | None = None
         self._last_forced_key: str | None = None
+        self.suggestions: list[dict[str, Any]] = []
 
     async def _async_update_data(self) -> EosData:
         try:
@@ -54,6 +55,7 @@ class EosCoordinator(DataUpdateCoordinator[EosData]):
     async def _async_apply_control(self, plan: dict[str, Any] | None) -> None:
         """Run the device actions the user enabled. Errors are logged, never raised."""
         options = dict(self.config_entry.options)
+        self.suggestions = []
         if not options.get("control_enabled"):
             return
         now = dt_util.now()
@@ -72,10 +74,17 @@ class EosCoordinator(DataUpdateCoordinator[EosData]):
             options,
             battery.get("max_charge_w"),
         )
-        for domain, service, data in [*actions, *forced_actions]:
-            try:
-                await self.hass.services.async_call(domain, service, data, blocking=True)
-            except HomeAssistantError as err:
-                _LOGGER.warning("Device control %s.%s failed: %s", domain, service, err)
+        # Per device: "automatic" runs the call, otherwise it is only listed as a suggestion.
+        mode_auto = options.get("control_mode_auto", True)
+        forced_auto = options.get("control_forced_auto", False)
+        for calls, auto, kind in ((actions, mode_auto, "mode"), (forced_actions, forced_auto, "forced")):
+            for domain, service, data in calls:
+                if not auto:
+                    self.suggestions.append({"kind": kind, "domain": domain, "service": service, "data": data})
+                    continue
+                try:
+                    await self.hass.services.async_call(domain, service, data, blocking=True)
+                except HomeAssistantError as err:
+                    _LOGGER.warning("Device control %s.%s failed: %s", domain, service, err)
         if mode is not None:
             self._last_mode = mode
