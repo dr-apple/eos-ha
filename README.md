@@ -50,7 +50,7 @@ Der Assistent führt durch alle Angaben. Du kannst jeden Schritt mit „Weiter�
 | 5 Strompreis | Strompreis-Quelle | Börsenpreis (Energy-Charts oder Akkudoktor), fester Preis oder §14a-Tarif aus Home Assistant | Energy-Charts |
 | | Fester Strompreis (€/kWh) | Nur bei „Fester Strompreis“ | 0,30 |
 | | Einspeisevergütung (€/kWh) | Vergütung für eingespeisten Strom | 0,08 |
-| 5a §14a-Tarif | Arbeitspreis-Helfer | Helfer mit dem Arbeitspreis in €/kWh (ohne Netzentgelt-Anteil HT) | `input_number.aktueller_strom_arbeitspreis_pro_kwh` |
+| 5a §14a-Tarif | Arbeitspreis-Helfer | Helfer mit dem Arbeitspreis in €/kWh. Er enthält bereits das HT-Netzentgelt, das die Integration je Stunde ersetzt. | `input_number.aktueller_strom_arbeitspreis_pro_kwh` |
 | | Netzentgelt HT / ST / NT (€/kWh) | Netzentgelte der drei Stufen. Nur für Winter (Okt–Mär) gelten HT 18–22 Uhr und NT 0–6 Uhr. | 0,0878 / 0,0670 / 0,0182 |
 | 5b PV-Prognose | Solcast aus Home Assistant nutzen | Stündlich werden die Solcast-Werte an EOS übergeben. | aktiv |
 | | Solcast-Sensor heute / morgen | Die Solcast-Sensoren mit den Stundenwerten | `sensor.solcast_pv_forecast_prognose_heute` / `…_morgen` |
