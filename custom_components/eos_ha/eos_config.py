@@ -19,6 +19,7 @@ from .const import (
     CONF_PLANES,
     CONF_PRICE_SOURCE,
     CONF_PV_SOURCE,
+    CONF_WEAR_COST,
     PRICE_ENERGYCHARTS,
     PRICE_FIXED,
     PRICE_HA_TARIFF,
@@ -70,6 +71,11 @@ def build_config_writes(data: dict[str, Any]) -> list[tuple[str, Any]]:
                 "initial_soc_percentage": 50,
                 "min_soc_percentage": int(battery["min_soc"]),
                 "max_soc_percentage": int(battery["max_soc"]),
+                **(
+                    {"levelized_cost_of_storage_amt_kwh": float(battery[CONF_WEAR_COST])}
+                    if CONF_WEAR_COST in battery
+                    else {}
+                ),
             }
         }
     else:

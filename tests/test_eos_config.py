@@ -77,3 +77,19 @@ def test_feed_in_and_load_values():
     assert w["feedintariff/feedintarifffixed/feed_in_tariff_amt_kwh"]["windows"][0]["value"] == 0.08
     assert w["load/loadakkudoktor/loadakkudoktor_year_energy_kwh"] == 3500.0
     assert w["general/latitude"] == 52.52
+
+
+def test_wear_cost_is_written_to_eos_battery():
+    from custom_components.eos_ha.const import CONF_BATTERY, CONF_LATITUDE, CONF_LONGITUDE, CONF_PLANES, CONF_PRICE_SOURCE, CONF_FEED_IN_EUR_KWH, CONF_ANNUAL_CONSUMPTION_KWH, CONF_INVERTER_AC_CHARGE_W, CONF_WEAR_COST
+    from custom_components.eos_ha.eos_config import build_config_writes
+
+    data = {
+        CONF_LATITUDE: 49.8, CONF_LONGITUDE: 8.6,
+        CONF_PLANES: [{"peakpower": 5, "tilt": 30, "azimuth": 180, "inverter_paco": 5000}],
+        CONF_BATTERY: {"capacity_wh": 10000, "max_charge_w": 5000, "max_discharge_w": 5000,
+                       "min_soc": 10, "max_soc": 100, CONF_WEAR_COST: 0.04},
+        CONF_PRICE_SOURCE: "akkudoktor", CONF_FEED_IN_EUR_KWH: 0.0,
+        CONF_ANNUAL_CONSUMPTION_KWH: 5000, CONF_INVERTER_AC_CHARGE_W: 3000,
+    }
+    batteries = dict(build_config_writes(data))["devices/batteries"]["battery1"]
+    assert batteries["levelized_cost_of_storage_amt_kwh"] == 0.04

@@ -14,6 +14,9 @@ from homeassistant.helpers.event import async_track_time_change
 
 from .api import EosApi, EosError
 from .const import (
+    CONF_BATTERY,
+    CONF_WEAR_COST,
+    DEFAULT_WEAR_COST,
     CONF_HOST,
     CONF_PLANES,
     CONF_PORT,
@@ -61,6 +64,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     if CONF_PLANES in entry.data and not entry.data.get(CONF_PUSHED):
         await _push_wizard_config(hass, entry, api)
+    await _ensure_wear_cost(hass, entry, api)
 
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -96,6 +100,24 @@ async def _push_wizard_config(hass: HomeAssistant, entry: ConfigEntry, api: EosA
         _LOGGER.warning("Could not write setup values to EOS, will retry on next start: %s", err)
         return
     hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_PUSHED: True})
+
+
+async def _ensure_wear_cost(hass: HomeAssistant, entry: ConfigEntry, api: EosApi) -> None:
+    """Existing installs predate the wear cost: write the default once to EOS."""
+    battery = entry.data.get(CONF_BATTERY)
+    if not battery or CONF_WEAR_COST in battery:
+        return
+    try:
+        await api.put_config(
+            "devices/batteries/battery1/levelized_cost_of_storage_amt_kwh",
+            DEFAULT_WEAR_COST,
+        )
+    except EosError as err:
+        _LOGGER.warning("Could not write battery wear cost to EOS, will retry: %s", err)
+        return
+    hass.config_entries.async_update_entry(
+        entry, data={**entry.data, CONF_BATTERY: {**battery, CONF_WEAR_COST: DEFAULT_WEAR_COST}}
+    )
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

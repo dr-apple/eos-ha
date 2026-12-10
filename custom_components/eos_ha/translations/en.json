@@ -30,14 +30,17 @@
       },
       "battery": {
         "title": "Battery and inverter",
-        "description": "Battery capacity in Wh. {no_battery}.",
+        "description": "Battery capacity in Wh. {no_battery}. Wear cost: every charge/discharge cycle costs the battery some lifetime. The default 0.04 €/kWh is an estimate; without wear EOS would take small gains that do not pay off. Forced charge: lets the plan charge the battery from the grid via the Huawei service (only when enabled).",
         "data": {
           "capacity_wh": "Capacity (Wh)",
           "max_charge_w": "Max. charge power (W)",
           "max_discharge_w": "Max. discharge power (W)",
           "min_soc": "Minimum state of charge (%)",
           "max_soc": "Maximum state of charge (%)",
-          "inverter_ac_charge_w": "Max. AC charge power from grid (W)"
+          "inverter_ac_charge_w": "Max. AC charge power from grid (W)",
+          "wear_cost_eur_kwh": "Battery wear cost (€ per kWh throughput)",
+          "control_forced_enabled": "Charge the battery from the grid via Huawei when the plan asks for it",
+          "control_forced_device": "Huawei battery (device)"
         }
       },
       "prices": {
@@ -125,7 +128,9 @@
           "control_mode_select": "Operating mode select (select)",
           "control_mode_map": "Mapping EOS mode = option, one line per mode",
           "control_stop_button": "Button to end forced charging (button)",
-          "control_stop_after_forced": "Press the button when forced charging ends"
+          "control_stop_after_forced": "Press the button when forced charging ends",
+          "control_forced_enabled": "Forced charge via Huawei service active",
+          "control_forced_device": "Huawei battery (device)"
         }
       }
     }

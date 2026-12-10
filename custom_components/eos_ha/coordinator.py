@@ -13,8 +13,8 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .api import EosApi, EosError
-from .const import CONF_CONTROL_MODE_SELECT, DOMAIN, SCAN_INTERVAL
-from .control import active_mode, decide_actions
+from .const import CONF_BATTERY, CONF_CONTROL_MODE_SELECT, DOMAIN, SCAN_INTERVAL
+from .control import active_mode, decide_actions, decide_forced_actions
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -40,6 +40,7 @@ class EosCoordinator(DataUpdateCoordinator[EosData]):
         )
         self.api = api
         self._last_mode: str | None = None
+        self._last_forced_key: str | None = None
 
     async def _async_update_data(self) -> EosData:
         try:
@@ -55,12 +56,23 @@ class EosCoordinator(DataUpdateCoordinator[EosData]):
         options = dict(self.config_entry.options)
         if not options.get("control_enabled"):
             return
-        mode = active_mode(plan, dt_util.now())
+        now = dt_util.now()
+        mode = active_mode(plan, now)
         select_entity = options.get(CONF_CONTROL_MODE_SELECT) or ""
         state = self.hass.states.get(select_entity) if select_entity else None
         select_state = state.state if state else None
 
-        for domain, service, data in decide_actions(mode, self._last_mode, options, select_state):
+        actions = decide_actions(mode, self._last_mode, options, select_state)
+        battery = self.config_entry.data.get(CONF_BATTERY) or {}
+        forced_actions, self._last_forced_key = decide_forced_actions(
+            plan,
+            now,
+            self._last_mode,
+            self._last_forced_key,
+            options,
+            battery.get("max_charge_w"),
+        )
+        for domain, service, data in [*actions, *forced_actions]:
             try:
                 await self.hass.services.async_call(domain, service, data, blocking=True)
             except HomeAssistantError as err:

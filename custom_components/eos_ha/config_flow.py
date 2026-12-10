@@ -15,6 +15,8 @@ from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     BooleanSelector,
+    DeviceSelector,
+    DeviceSelectorConfig,
     EntitySelector,
     EntitySelectorConfig,
     SelectOptionDict,
@@ -27,6 +29,11 @@ from homeassistant.helpers.selector import (
 
 from .api import EosApi, EosError
 from .const import (
+    CONF_CONTROL_FORCED_DEVICE,
+    CONF_CONTROL_FORCED_ENABLED,
+    CONF_WEAR_COST,
+    DEFAULT_WEAR_COST,
+    HUAWEI_DOMAIN,
     CONF_CONTROL_ENABLED,
     CONF_CONTROL_MODE_MAP,
     CONF_CONTROL_MODE_SELECT,
@@ -84,6 +91,7 @@ class EosConfigFlow(ConfigFlow, domain=DOMAIN):
     def __init__(self) -> None:
         self._data: dict[str, Any] = {}
         self._planes: list[dict[str, Any]] = []
+        self._control: dict[str, Any] = {}
 
     # 1. Server ---------------------------------------------------------------
 
@@ -195,7 +203,15 @@ class EosConfigFlow(ConfigFlow, domain=DOMAIN):
                     "max_discharge_w": user_input["max_discharge_w"],
                     "min_soc": user_input["min_soc"],
                     "max_soc": user_input["max_soc"],
+                    CONF_WEAR_COST: user_input[CONF_WEAR_COST],
                 }
+                forced = bool(user_input[CONF_CONTROL_FORCED_ENABLED])
+                self._control = {
+                    CONF_CONTROL_ENABLED: forced,
+                    CONF_CONTROL_FORCED_ENABLED: forced,
+                }
+                if user_input.get(CONF_CONTROL_FORCED_DEVICE):
+                    self._control[CONF_CONTROL_FORCED_DEVICE] = user_input[CONF_CONTROL_FORCED_DEVICE]
             else:
                 self._data[CONF_BATTERY] = None
             return await self.async_step_prices()
@@ -221,6 +237,13 @@ class EosConfigFlow(ConfigFlow, domain=DOMAIN):
                     ),
                     vol.Required(CONF_INVERTER_AC_CHARGE_W, default=3000): vol.All(
                         vol.Coerce(int), vol.Range(0, 100000)
+                    ),
+                    vol.Required(CONF_WEAR_COST, default=DEFAULT_WEAR_COST): vol.All(
+                        vol.Coerce(float), vol.Range(0, 1)
+                    ),
+                    vol.Required(CONF_CONTROL_FORCED_ENABLED, default=False): BooleanSelector(),
+                    vol.Optional(CONF_CONTROL_FORCED_DEVICE): DeviceSelector(
+                        DeviceSelectorConfig(integration=HUAWEI_DOMAIN)
                     ),
                 }
             ),
@@ -349,7 +372,9 @@ class EosConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         if user_input is not None:
             self._data[CONF_PUSHED] = False
-            return self.async_create_entry(title=DEFAULT_NAME, data=self._data)
+            return self.async_create_entry(
+                title=DEFAULT_NAME, data=self._data, options=self._control
+            )
 
         battery = self._data.get(CONF_BATTERY)
         pv_total_kwp = sum(float(p["peakpower"]) for p in self._planes)
@@ -403,6 +428,10 @@ class EosOptionsFlow(OptionsFlow):
                     EntitySelectorConfig(domain="button")
                 ),
                 vol.Optional(CONF_CONTROL_STOP_AFTER_FORCED, default=False): BooleanSelector(),
+                vol.Optional(CONF_CONTROL_FORCED_ENABLED, default=False): BooleanSelector(),
+                vol.Optional(CONF_CONTROL_FORCED_DEVICE): DeviceSelector(
+                    DeviceSelectorConfig(integration=HUAWEI_DOMAIN)
+                ),
             }
         )
         return self.async_show_form(

@@ -80,3 +80,56 @@ def test_each_feature_works_alone():
                    "control_stop_after_forced": True}
     assert decide_actions("NON_EXPORT", "FORCED_CHARGE", only_button, None) == [
         ("button", "press", {"entity_id": "button.y"})]
+
+
+FORCED_PLAN = {
+    "instructions": [
+        {"actuator_id": "battery1", "execution_time": "2026-12-11T00:00:00+01:00",
+         "operation_mode_id": "FORCED_CHARGE", "operation_mode_factor": 0.3},
+        {"actuator_id": "battery1", "execution_time": "2026-12-11T01:00:00+01:00",
+         "operation_mode_id": "NON_EXPORT", "operation_mode_factor": 1.0},
+    ]
+}
+NOW_00 = datetime.fromisoformat("2026-12-11T00:10:00+01:00")
+NOW_01 = datetime.fromisoformat("2026-12-11T01:05:00+01:00")
+FORCED_ON = {"control_enabled": True, "control_forced_enabled": True,
+             "control_forced_device": "dev123"}
+
+
+def test_forced_request_uses_factor_and_time_to_next_instruction():
+    from custom_components.eos_ha.control import forced_request
+
+    req = forced_request(FORCED_PLAN, NOW_00, 5000)
+    assert req["power_w"] == 1500
+    assert req["minutes"] == 50
+
+
+def test_forced_request_none_without_forced_mode_or_power():
+    from custom_components.eos_ha.control import forced_request
+
+    assert forced_request(FORCED_PLAN, NOW_01, 5000) is None
+    assert forced_request(FORCED_PLAN, NOW_00, None) is None
+
+
+def test_forced_start_once_per_slot_then_stop_when_leaving():
+    from custom_components.eos_ha.control import decide_forced_actions
+
+    acts, key = decide_forced_actions(FORCED_PLAN, NOW_00, None, None, FORCED_ON, 5000)
+    assert acts == [("huawei_solar", "forcible_charge",
+                     {"device_id": "dev123", "duration": 50, "power": "1500"})]
+    # same slot again: nothing new
+    acts2, key2 = decide_forced_actions(FORCED_PLAN, NOW_00, "FORCED_CHARGE", key, FORCED_ON, 5000)
+    assert acts2 == []
+    # plan leaves forced charge: stop once
+    acts3, key3 = decide_forced_actions(FORCED_PLAN, NOW_01, "FORCED_CHARGE", key2, FORCED_ON, 5000)
+    assert acts3 == [("huawei_solar", "stop_forcible_charge", {"device_id": "dev123"})]
+    assert key3 is None
+
+
+def test_forced_off_without_switch_or_device():
+    from custom_components.eos_ha.control import decide_forced_actions
+
+    off = {**FORCED_ON, "control_forced_enabled": False}
+    assert decide_forced_actions(FORCED_PLAN, NOW_00, None, None, off, 5000) == ([], None)
+    nodev = {"control_forced_enabled": True}
+    assert decide_forced_actions(FORCED_PLAN, NOW_00, None, None, nodev, 5000) == ([], None)

@@ -30,14 +30,17 @@
       },
       "battery": {
         "title": "Akku und Wechselrichter",
-        "description": "Akku-Kapazität in Wh. {no_battery}.",
+        "description": "Akku-Kapazität in Wh. {no_battery}. Verschleißkosten: Jeder Lade- und Entladezyklus kostet den Akku etwas Lebensdauer. Vorgabe 0,04 €/kWh ist eine Schätzung; ohne Verschleiß würde EOS auch kleine Gewinne mitnehmen, die sich nicht lohnen. Zwangsladung: Der Plan darf den Akku über den Huawei-Dienst aus dem Netz laden lassen (nur mit dieser Option aktiv).",
         "data": {
           "capacity_wh": "Kapazität (Wh)",
           "max_charge_w": "Max. Ladeleistung (W)",
           "max_discharge_w": "Max. Entladeleistung (W)",
           "min_soc": "Mindest-Ladestand (%)",
           "max_soc": "Maximal-Ladestand (%)",
-          "inverter_ac_charge_w": "Max. AC-Ladeleistung aus dem Netz (W)"
+          "inverter_ac_charge_w": "Max. AC-Ladeleistung aus dem Netz (W)",
+          "wear_cost_eur_kwh": "Verschleißkosten Akku (€ pro kWh Durchsatz)",
+          "control_forced_enabled": "Akku über Huawei aus dem Netz laden, wenn der Plan es verlangt",
+          "control_forced_device": "Huawei-Batterie (Gerät)"
         }
       },
       "prices": {
@@ -125,7 +128,9 @@
           "control_mode_select": "Betriebsmodus-Auswahl (select)",
           "control_mode_map": "Zuordnung EOS-Modus = Option, eine Zeile pro Modus",
           "control_stop_button": "Knopf zum Beenden der Zwangsladung (button)",
-          "control_stop_after_forced": "Knopf drücken, wenn die Zwangsladung endet"
+          "control_stop_after_forced": "Knopf drücken, wenn die Zwangsladung endet",
+          "control_forced_enabled": "Zwangsladung über Huawei-Dienst aktiv",
+          "control_forced_device": "Huawei-Batterie (Gerät)"
         }
       }
     }

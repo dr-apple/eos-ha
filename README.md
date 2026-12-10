@@ -102,6 +102,13 @@ Die Aktionen laufen nach jeder Plan-Aktualisierung (alle 5 Minuten). Ein Eintrag
 
 Die Namen der Optionen im Huawei-Wechselrichter (z. B. `forcible_charge`) kannst du unter Entwicklerwerkzeuge → Zustände bei der `select`-Entität nachsehen.
 
+## Verschleiß und Zwangsladung (ab 0.4.0)
+
+- **Verschleißkosten Akku** (Setup-Assistent, Schritt Akku): Jeder Zyklus kostet den Akku etwas Lebensdauer. EOS bekommt den Wert als `levelized_cost_of_storage_amt_kwh`. Vorgabe 0,04 €/kWh ist eine Schätzung. Ohne diesen Wert lädt EOS auch dann aus dem Netz, wenn sich der Gewinn nach Verschleiß nicht lohnt. Bei bestehenden Installationen wird die Vorgabe einmal beim Start gesetzt.
+- **Zwangsladung über Huawei** (Setup-Assistent oder Optionen, standardmäßig aus): Wenn der Plan `FORCED_CHARGE` verlangt, startet die Integration `huawei_solar.forcible_charge` mit Dauer bis zur nächsten Plan-Anweisung und Leistung = Faktor × maximale Ladeleistung. Beim Verlassen des Modus wird `huawei_solar.stop_forcible_charge` aufgerufen. Gewählt wird die Huawei-Batterie als Gerät.
+
+Ob sich das Nachladen aus dem Netz lohnt, hängt vom Preisunterschied und vom Verschleiß ab. Mit den Tarifen 0,18 €/kWh (nachts) und 0,25 €/kWh (abends) bleibt bei 0,04 €/kWh Verschleiß nur ein sehr kleiner Gewinn. Der Wert lässt sich in den Optionen nicht ändern, nur über die EOS-Konfiguration oder durch ein erneutes Einrichten. Bei Bedarf erhöhst du ihn in EOS unter `devices/batteries/battery1/levelized_cost_of_storage_amt_kwh`.
+
 ## Bekannte Probleme
 
 - **EOS 0.4.0rc5 mit Akkudoktor-PV-Prognose:** (Mit Solcast-Sync umgehbar.) Die Remote-Prognose schlägt im Test fehl. Die API lehnt Ausrichtung 0 ab, und die Antwort passt nicht zum Format, das EOS erwartet (`meta.horizont` fehlt). Dadurch entsteht kein Plan. Der Assistent schreibt die Werte trotzdem korrekt. Sobald EOS das behoben hat, läuft die Optimierung ohne Änderung an dieser Integration.
