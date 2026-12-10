@@ -56,6 +56,10 @@ class EosApi:
         """Latest optimization solution, None if none exists yet."""
         return await self._request("GET", "/v1/energy-management/optimization/solution")
 
+    async def put_config(self, path: str, value: Any) -> None:
+        """Write one configuration value, e.g. path 'devices/inverters'."""
+        await self._request("PUT", f"/v1/config/{path}", json_body=value)
+
     async def run(self) -> dict[str, Any] | None:
         """Start an optimization run and return the resulting plan."""
         return await self._request(

@@ -11,8 +11,17 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.exceptions import HomeAssistantError
 
 from .api import EosApi, EosError
-from .const import CONF_HOST, CONF_PORT, DOMAIN, PLATFORMS, SERVICE_RUN_OPTIMIZATION
+from .const import (
+    CONF_HOST,
+    CONF_PLANES,
+    CONF_PORT,
+    CONF_PUSHED,
+    DOMAIN,
+    PLATFORMS,
+    SERVICE_RUN_OPTIMIZATION,
+)
 from .coordinator import EosCoordinator
+from .eos_config import build_config_writes
 from .parse import series_rows
 
 _LOGGER = logging.getLogger(__name__)
@@ -43,9 +52,23 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     coordinator = EosCoordinator(hass, entry, api)
     await coordinator.async_config_entry_first_refresh()
 
+    if CONF_PLANES in entry.data and not entry.data.get(CONF_PUSHED):
+        await _push_wizard_config(hass, entry, api)
+
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
+
+
+async def _push_wizard_config(hass: HomeAssistant, entry: ConfigEntry, api: EosApi) -> None:
+    """Write the wizard answers to EOS once. Retried on next start if EOS refuses."""
+    try:
+        for path, value in build_config_writes(entry.data):
+            await api.put_config(path, value)
+    except EosError as err:
+        _LOGGER.warning("Could not write setup values to EOS, will retry on next start: %s", err)
+        return
+    hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_PUSHED: True})
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

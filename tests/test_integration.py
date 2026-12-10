@@ -1,6 +1,7 @@
 """Home Assistant tests for eos_ha, run against captured EOS 0.4.0rc5 responses."""
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -9,6 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.eos_ha.const import CONF_HOST as _CH  # noqa: F401
 from custom_components.eos_ha.const import DOMAIN
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -23,13 +25,21 @@ def _enable_custom_integrations(enable_custom_integrations):
     yield
 
 
+def _register_eos(mock, *, put_fail_path: str | None = None) -> None:
+    """Fake an EOS server. put_fail_path makes that one config write return 400."""
+    mock.get(f"{BASE}/v1/health", json={"status": "alive"})
+    mock.get(f"{BASE}/v1/energy-management/plan", json=PLAN)
+    mock.get(f"{BASE}/v1/energy-management/optimization/solution", json=SOLUTION)
+    mock.post(f"{BASE}/v1/energy-management/run", json=PLAN)
+    if put_fail_path:
+        mock.put(f"{BASE}/v1/config/{put_fail_path}", status=400, json={"detail": "refused"})
+    mock.put(re.compile(re.escape(f"{BASE}/v1/config/") + r".*"), json={})
+
+
 @pytest.fixture
 def eos_mock(aioclient_mock):
     """Pretend an EOS server is running with one plan and one solution."""
-    aioclient_mock.get(f"{BASE}/v1/health", json={"status": "alive"})
-    aioclient_mock.get(f"{BASE}/v1/energy-management/plan", json=PLAN)
-    aioclient_mock.get(f"{BASE}/v1/energy-management/optimization/solution", json=SOLUTION)
-    aioclient_mock.post(f"{BASE}/v1/energy-management/run", json=PLAN)
+    _register_eos(aioclient_mock)
     return aioclient_mock
 
 
@@ -42,17 +52,95 @@ def _entry() -> MockConfigEntry:
     )
 
 
-async def test_config_flow_creates_entry(hass: HomeAssistant, eos_mock) -> None:
+async def _walk_wizard(hass, *, second_plane=False, capacity=10000, price="energycharts"):
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
-    assert result["type"] is FlowResultType.FORM
-
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_HOST: "eos.test", CONF_PORT: 8503}
     )
+    assert result["step_id"] == "location"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"latitude": 52.52, "longitude": 13.405}
+    )
+    assert result["step_id"] == "pv"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {"peakpower": 5.0, "tilt": 30, "azimuth": 180, "inverter_paco": 5000, "add_another": second_plane},
+    )
+    if second_plane:
+        assert result["step_id"] == "pv"
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {"peakpower": 2.0, "tilt": 20, "azimuth": 90, "inverter_paco": 2000, "add_another": False},
+        )
+    assert result["step_id"] == "battery"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {
+            "capacity_wh": capacity,
+            "max_charge_w": 5000,
+            "max_discharge_w": 5000,
+            "min_soc": 10,
+            "max_soc": 100,
+            "inverter_ac_charge_w": 3000,
+        },
+    )
+    assert result["step_id"] == "prices"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {"price_source": price, "fixed_price_eur_kwh": 0.30, "feed_in_eur_kwh": 0.08},
+    )
+    assert result["step_id"] == "load"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"annual_consumption_kwh": 3500}
+    )
+    assert result["step_id"] == "summary"
+    return await hass.config_entries.flow.async_configure(result["flow_id"], {})
+
+
+async def test_wizard_walks_all_steps_and_creates_entry(hass: HomeAssistant, eos_mock) -> None:
+    result = await _walk_wizard(hass)
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["data"] == {CONF_HOST: "eos.test", CONF_PORT: 8503}
+    data = result["data"]
+    assert data[CONF_HOST] == "eos.test"
+    assert data[CONF_PORT] == 8503
+    assert data["latitude"] == 52.52
+    assert data["battery"]["capacity_wh"] == 10000
+    assert data["planes"] == [{"peakpower": 5.0, "tilt": 30, "azimuth": 180, "inverter_paco": 5000}]
+    assert data["price_source"] == "energycharts"
 
 
+async def test_wizard_supports_several_pv_planes(hass: HomeAssistant, eos_mock) -> None:
+    result = await _walk_wizard(hass, second_plane=True)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert len(result["data"]["planes"]) == 2
+    assert result["data"]["planes"][1]["azimuth"] == 90
+
+
+async def test_wizard_zero_capacity_means_no_battery(hass: HomeAssistant, eos_mock) -> None:
+    result = await _walk_wizard(hass, capacity=0)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"]["battery"] is None
+
+
+async def test_setup_pushes_wizard_values_to_eos_once(hass: HomeAssistant, eos_mock) -> None:
+    result = await _walk_wizard(hass)
+    entry = hass.config_entries.async_get_entry(result["result"].entry_id)
+    await hass.async_block_till_done()
+
+    puts = [str(c[1]) for c in eos_mock.mock_calls if c[0] == "PUT"]
+    assert f"{BASE}/v1/config/pvforecast/planes" in puts
+    assert f"{BASE}/v1/config/devices/batteries" in puts
+    assert f"{BASE}/v1/config/load/loadakkudoktor/loadakkudoktor_year_energy_kwh" in puts
+    assert entry.data["config_pushed"] is True
+
+
+async def test_setup_retries_push_when_eos_refuses(hass: HomeAssistant, aioclient_mock) -> None:
+    _register_eos(aioclient_mock, put_fail_path="pvforecast/planes")
+    result = await _walk_wizard(hass)
+    entry = hass.config_entries.async_get_entry(result["result"].entry_id)
+    await hass.async_block_till_done()
+    assert entry.data["config_pushed"] is False
+    assert entry.state.name == "LOADED"
 async def test_config_flow_reports_unreachable(hass: HomeAssistant, aioclient_mock) -> None:
     aioclient_mock.get(f"{BASE}/v1/health", exc=OSError("no route"))
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})

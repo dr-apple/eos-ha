@@ -3,11 +3,62 @@
     "step": {
       "user": {
         "title": "EOS-Server verbinden",
-        "description": "Adresse des EOS-Servers, z. B. der Add-on-Host oder ein Docker-Container.",
+        "description": "Adresse des EOS-Servers, z. B. das Add-on oder ein Docker-Container.",
         "data": {
           "host": "Host",
           "port": "Port"
         }
+      },
+      "location": {
+        "title": "Standort",
+        "description": "Breiten- und Längengrad für die Solar- und Wetterprognose. Vorgabe: Standort aus Home Assistant.",
+        "data": {
+          "latitude": "Breitengrad",
+          "longitude": "Längengrad"
+        }
+      },
+      "pv": {
+        "title": "PV-Fläche {number}",
+        "description": "Eine Dachfläche oder Modulgruppe mit eigener Ausrichtung. Ausrichtung: 180 = Süd, 90 = Ost, 270 = West.",
+        "data": {
+          "peakpower": "Peakleistung (kWp)",
+          "tilt": "Neigung (°)",
+          "azimuth": "Ausrichtung (°)",
+          "inverter_paco": "AC-Leistung Wechselrichter (W)",
+          "add_another": "Weitere PV-Fläche hinzufügen"
+        }
+      },
+      "battery": {
+        "title": "Akku und Wechselrichter",
+        "description": "Akku-Kapazität in Wh. {no_battery}.",
+        "data": {
+          "capacity_wh": "Kapazität (Wh)",
+          "max_charge_w": "Max. Ladeleistung (W)",
+          "max_discharge_w": "Max. Entladeleistung (W)",
+          "min_soc": "Mindest-Ladestand (%)",
+          "max_soc": "Maximal-Ladestand (%)",
+          "inverter_ac_charge_w": "Max. AC-Ladeleistung aus dem Netz (W)"
+        }
+      },
+      "prices": {
+        "title": "Strompreis und Einspeisung",
+        "description": "Woher kommt der Strompreis? {fixed_hint}",
+        "data": {
+          "price_source": "Strompreis-Quelle",
+          "fixed_price_eur_kwh": "Fester Strompreis (€/kWh)",
+          "feed_in_eur_kwh": "Einspeisevergütung (€/kWh)"
+        }
+      },
+      "load": {
+        "title": "Haushaltsverbrauch",
+        "description": "Jahresverbrauch ohne Wärmepumpe und E-Auto, wenn du keine Messwerte einspielst.",
+        "data": {
+          "annual_consumption_kwh": "Jahresverbrauch (kWh)"
+        }
+      },
+      "summary": {
+        "title": "Zusammenfassung",
+        "description": "Server: {server}\nStandort: {location}\nPV: {pv}\nAkku: {battery}\nStrompreis: {prices}\nEinspeisung: {feed_in}\nVerbrauch: {load}\n\nMit „Absenden“ werden diese Werte in den EOS-Server geschrieben."
       }
     },
     "error": {
@@ -19,12 +70,24 @@
   },
   "entity": {
     "sensor": {
-      "plan_generated": {"name": "Plan erstellt"},
-      "plan_valid_until": {"name": "Plan gültig bis"},
-      "total_costs": {"name": "Gesamtkosten Plan"},
-      "total_revenues": {"name": "Gesamterlöse Plan"},
-      "total_losses": {"name": "Verluste Plan"},
-      "device_mode": {"name": "{device} Betriebsmodus"}
+      "plan_generated": {
+        "name": "Plan erstellt"
+      },
+      "plan_valid_until": {
+        "name": "Plan gültig bis"
+      },
+      "total_costs": {
+        "name": "Gesamtkosten Plan"
+      },
+      "total_revenues": {
+        "name": "Gesamterlöse Plan"
+      },
+      "total_losses": {
+        "name": "Verluste Plan"
+      },
+      "device_mode": {
+        "name": "{device} Betriebsmodus"
+      }
     }
   },
   "services": {

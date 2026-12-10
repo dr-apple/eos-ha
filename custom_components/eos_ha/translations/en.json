@@ -3,11 +3,62 @@
     "step": {
       "user": {
         "title": "Connect to EOS server",
-        "description": "Address of the EOS server, e.g. the add-on host or a Docker container.",
+        "description": "Address of the EOS server, e.g. the add-on or a Docker container.",
         "data": {
           "host": "Host",
           "port": "Port"
         }
+      },
+      "location": {
+        "title": "Location",
+        "description": "Latitude and longitude for solar and weather forecasts. Default: location from Home Assistant.",
+        "data": {
+          "latitude": "Latitude",
+          "longitude": "Longitude"
+        }
+      },
+      "pv": {
+        "title": "PV plane {number}",
+        "description": "One roof or module group with its own orientation. Orientation: 180 = south, 90 = east, 270 = west.",
+        "data": {
+          "peakpower": "Peak power (kWp)",
+          "tilt": "Tilt (°)",
+          "azimuth": "Orientation (°)",
+          "inverter_paco": "Inverter AC power (W)",
+          "add_another": "Add another PV plane"
+        }
+      },
+      "battery": {
+        "title": "Battery and inverter",
+        "description": "Battery capacity in Wh. {no_battery}.",
+        "data": {
+          "capacity_wh": "Capacity (Wh)",
+          "max_charge_w": "Max. charge power (W)",
+          "max_discharge_w": "Max. discharge power (W)",
+          "min_soc": "Minimum state of charge (%)",
+          "max_soc": "Maximum state of charge (%)",
+          "inverter_ac_charge_w": "Max. AC charge power from grid (W)"
+        }
+      },
+      "prices": {
+        "title": "Electricity price and feed-in",
+        "description": "Where does the electricity price come from? {fixed_hint}",
+        "data": {
+          "price_source": "Price source",
+          "fixed_price_eur_kwh": "Fixed price (€/kWh)",
+          "feed_in_eur_kwh": "Feed-in tariff (€/kWh)"
+        }
+      },
+      "load": {
+        "title": "Household consumption",
+        "description": "Annual consumption without heat pump and EV, if you do not feed in measurements.",
+        "data": {
+          "annual_consumption_kwh": "Annual consumption (kWh)"
+        }
+      },
+      "summary": {
+        "title": "Summary",
+        "description": "Server: {server}\nLocation: {location}\nPV: {pv}\nBattery: {battery}\nPrice: {prices}\nFeed-in: {feed_in}\nConsumption: {load}\n\nSubmitting writes these values to the EOS server."
       }
     },
     "error": {

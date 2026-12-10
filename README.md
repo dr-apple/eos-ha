@@ -6,7 +6,15 @@ Sie liest den Plan über die REST-API von EOS aus und stellt ihn als Entitäten 
 
 ## Funktionen
 
-- Config-Flow: Host und Port eingeben, die Verbindung wird geprüft.
+- Einrichtungsassistent (Config-Flow) in sieben Schritten:
+  1. EOS-Server (Host, Port), die Verbindung wird geprüft
+  2. Standort (Breiten- und Längengrad, Vorgabe aus Home Assistant)
+  3. PV-Flächen: Peakleistung, Neigung, Ausrichtung, AC-Leistung des Wechselrichters, beliebig viele Flächen
+  4. Akku und Wechselrichter (0 Wh = kein Akku): Kapazität, Lade- und Entladeleistung, Ladestand-Grenzen, AC-Ladeleistung
+  5. Strompreis (Energy-Charts, Akkudoktor oder fester Preis) und Einspeisevergütung
+  6. Haushaltsverbrauch pro Jahr
+  7. Zusammenfassung, danach werden die Werte einmalig in den EOS-Server geschrieben
+  Werte, die du später in der EOS-Oberfläche änderst, werden beim Neustart nicht überschrieben.
 - Sensoren:
   - `Plan erstellt` und `Plan gültig bis` (Zeitstempel)
   - `Gesamtkosten Plan`, `Gesamterlöse Plan`, `Verluste Plan`
@@ -25,6 +33,10 @@ Sie liest den Plan über die REST-API von EOS aus und stellt ihn als Entitäten 
 1. HACS → Integrationen → Menü → Benutzerdefinierte Repositories → dieses Repository als Typ „Integration“ hinzufügen.
 2. Integration installieren und Home Assistant neu starten.
 3. Einstellungen → Geräte & Dienste → Integration hinzufügen → „Akkudoktor EOS“.
+
+## Bekannte Probleme
+
+- **EOS 0.4.0rc5 mit Akkudoktor-PV-Prognose:** Die Remote-Prognose schlägt im Test fehl. Die API lehnt Ausrichtung 0 ab, und die Antwort passt nicht zum Format, das EOS erwartet (`meta.horizont` fehlt). Dadurch entsteht kein Plan. Der Assistent schreibt die Werte trotzdem korrekt. Sobald EOS das behoben hat, läuft die Optimierung ohne Änderung an dieser Integration.
 
 ## Hinweise
 
