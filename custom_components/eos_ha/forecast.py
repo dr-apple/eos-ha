@@ -35,7 +35,8 @@ def solcast_watts(
     by_hour: dict[datetime, float] = {}
     for hourly in hourly_lists:
         for entry in hourly or []:
-            when = parse_time(entry.get("period_start"))
+            raw = entry.get("period_start")
+            when = raw if isinstance(raw, datetime) else parse_time(raw)
             value = entry.get("pv_estimate")
             if when is None or not isinstance(value, (int, float)):
                 continue

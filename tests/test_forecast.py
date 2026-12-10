@@ -71,3 +71,10 @@ def test_tariff_matches_template_values_for_247_ct_base():
     assert round(values[3] * 1000, 4) == 0.247
     assert round(values[11] * 1000, 4) == 0.1774
     assert len(values) == 24
+
+
+def test_solcast_accepts_datetime_objects_as_delivered_by_ha():
+    # The real Solcast sensor attribute holds datetime objects, not strings.
+    start = datetime(2026, 12, 10, 8, tzinfo=BERLIN)
+    rows = [{"period_start": start, "pv_estimate": 0.5}]
+    assert solcast_watts([rows], start, 1) == [500.0]
