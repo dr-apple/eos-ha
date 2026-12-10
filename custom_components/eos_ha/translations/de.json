@@ -114,5 +114,20 @@
       "name": "Optimierung starten",
       "description": "Startet im EOS-Server eine neue Optimierung und lädt danach den Plan neu."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Gerätesteuerung",
+        "description": "Optional: Der aktuelle EOS-Plan wird auf deine Geräte übertragen. Alles ist aus, bis du es einschaltest. Die Zuordnung ist eine Zeile pro Modus, z. B. NON_EXPORT=maximise_self_consumption.",
+        "data": {
+          "control_enabled": "Gerätesteuerung aktiv",
+          "control_mode_select": "Betriebsmodus-Auswahl (select)",
+          "control_mode_map": "Zuordnung EOS-Modus = Option, eine Zeile pro Modus",
+          "control_stop_button": "Knopf zum Beenden der Zwangsladung (button)",
+          "control_stop_after_forced": "Knopf drücken, wenn die Zwangsladung endet"
+        }
+      }
+    }
   }
 }

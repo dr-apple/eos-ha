@@ -52,3 +52,12 @@ DEFAULT_NNE_ST = 0.0670
 DEFAULT_NNE_NT = 0.0182
 
 SYNC_HOURS = 48
+
+# Device control (version 0.3.0). Everything is off until the user enables it
+# in the integration options and picks the entities.
+CONF_CONTROL_ENABLED = "control_enabled"
+CONF_CONTROL_MODE_SELECT = "control_mode_select"
+CONF_CONTROL_MODE_MAP = "control_mode_map"
+CONF_CONTROL_STOP_BUTTON = "control_stop_button"
+CONF_CONTROL_STOP_AFTER_FORCED = "control_stop_after_forced"
+EOS_MODE_FORCED_CHARGE = "FORCED_CHARGE"

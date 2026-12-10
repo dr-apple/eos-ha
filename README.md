@@ -86,6 +86,22 @@ Stündlich (5 Minuten nach der vollen Stunde) und einmal beim Start übernimmt d
 - **§14a-Strompreis:** Der Arbeitspreis aus dem HA-Helfer wird je Stunde um das passende Netzentgelt angepasst. Winter (Okt–Mär): HT 18–22 Uhr, NT 0–6 Uhr, sonst ST. Sommer: durchgehend ST. Das entspricht dem Template-Helfer „Aktueller Strompreis §14a“.
 - Danach startet die Integration eine neue Optimierung in EOS.
 
+## Gerätesteuerung (ab 0.3.0, optional)
+
+Der Plan kann direkt auf Geräte übertragen werden. Das ist in den **Optionen der Integration** (Einstellungen → Geräte & Dienste → Akkudoktor EOS → Konfigurieren) abschaltbar. Jeder Teil ist einzeln wählbar und standardmäßig aus:
+
+| Option | Wirkung |
+|---|---|
+| Gerätesteuerung aktiv | Hauptschalter. Aus = es passiert nichts. |
+| Betriebsmodus-Auswahl (select) | Eine `select`-Entität, z. B. `select.batteries_betriebsmodus` |
+| Zuordnung EOS-Modus = Option | Eine Zeile pro Modus, z. B. `NON_EXPORT=maximise_self_consumption` |
+| Knopf zum Beenden der Zwangsladung (button) | Eine `button`-Entität |
+| Knopf drücken, wenn die Zwangsladung endet | Drückt den Knopf, sobald der Plan die Zwangsladung verlässt |
+
+Die Aktionen laufen nach jeder Plan-Aktualisierung (alle 5 Minuten). Ein Eintrag wird nur ausgeführt, wenn die Entität gewählt und der Modus zugeordnet ist. Fehler werden im Protokoll gemeldet und brechen die Aktualisierung nicht ab.
+
+Die Namen der Optionen im Huawei-Wechselrichter (z. B. `forcible_charge`) kannst du unter Entwicklerwerkzeuge → Zustände bei der `select`-Entität nachsehen.
+
 ## Bekannte Probleme
 
 - **EOS 0.4.0rc5 mit Akkudoktor-PV-Prognose:** (Mit Solcast-Sync umgehbar.) Die Remote-Prognose schlägt im Test fehl. Die API lehnt Ausrichtung 0 ab, und die Antwort passt nicht zum Format, das EOS erwartet (`meta.horizont` fehlt). Dadurch entsteht kein Plan. Der Assistent schreibt die Werte trotzdem korrekt. Sobald EOS das behoben hat, läuft die Optimierung ohne Änderung an dieser Integration.

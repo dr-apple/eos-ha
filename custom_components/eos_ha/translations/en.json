@@ -114,5 +114,20 @@
       "name": "Run optimization",
       "description": "Starts a new optimization in the EOS server and reloads the plan."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Device control",
+        "description": "Optional: the current EOS plan is applied to your devices. Everything is off until you turn it on. Mapping is one line per mode, e.g. NON_EXPORT=maximise_self_consumption.",
+        "data": {
+          "control_enabled": "Device control active",
+          "control_mode_select": "Operating mode select (select)",
+          "control_mode_map": "Mapping EOS mode = option, one line per mode",
+          "control_stop_button": "Button to end forced charging (button)",
+          "control_stop_after_forced": "Press the button when forced charging ends"
+        }
+      }
+    }
   }
 }

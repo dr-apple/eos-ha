@@ -10,19 +10,28 @@ from __future__ import annotations
 from typing import Any
 
 import voluptuous as vol
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
+    BooleanSelector,
     EntitySelector,
     EntitySelectorConfig,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
+    TextSelector,
+    TextSelectorConfig,
 )
 
 from .api import EosApi, EosError
 from .const import (
+    CONF_CONTROL_ENABLED,
+    CONF_CONTROL_MODE_MAP,
+    CONF_CONTROL_MODE_SELECT,
+    CONF_CONTROL_STOP_AFTER_FORCED,
+    CONF_CONTROL_STOP_BUTTON,
     CONF_NNE_HT,
     CONF_NNE_NT,
     CONF_NNE_ST,
@@ -366,3 +375,38 @@ class EosConfigFlow(ConfigFlow, domain=DOMAIN):
                 "load": f"{self._data[CONF_ANNUAL_CONSUMPTION_KWH]:g} kWh/Jahr",
             },
         )
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> EosOptionsFlow:
+        """Return the options flow that turns device control on and off."""
+        return EosOptionsFlow()
+
+
+class EosOptionsFlow(OptionsFlow):
+    """Device control: every part is optional and off by default."""
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is not None:
+            return self.async_create_entry(title="", data=user_input)
+
+        schema = vol.Schema(
+            {
+                vol.Optional(CONF_CONTROL_ENABLED, default=False): BooleanSelector(),
+                vol.Optional(CONF_CONTROL_MODE_SELECT): EntitySelector(
+                    EntitySelectorConfig(domain="select")
+                ),
+                vol.Optional(CONF_CONTROL_MODE_MAP): TextSelector(
+                    TextSelectorConfig(multiline=True)
+                ),
+                vol.Optional(CONF_CONTROL_STOP_BUTTON): EntitySelector(
+                    EntitySelectorConfig(domain="button")
+                ),
+                vol.Optional(CONF_CONTROL_STOP_AFTER_FORCED, default=False): BooleanSelector(),
+            }
+        )
+        return self.async_show_form(
+            step_id="init",
+            data_schema=self.add_suggested_values_to_schema(schema, dict(self.config_entry.options)),
+        )
+

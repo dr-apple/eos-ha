@@ -8,10 +8,13 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
 from .api import EosApi, EosError
-from .const import DOMAIN, SCAN_INTERVAL
+from .const import CONF_CONTROL_MODE_SELECT, DOMAIN, SCAN_INTERVAL
+from .control import active_mode, decide_actions
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -36,6 +39,7 @@ class EosCoordinator(DataUpdateCoordinator[EosData]):
             update_interval=SCAN_INTERVAL,
         )
         self.api = api
+        self._last_mode: str | None = None
 
     async def _async_update_data(self) -> EosData:
         try:
@@ -43,4 +47,23 @@ class EosCoordinator(DataUpdateCoordinator[EosData]):
             solution = await self.api.solution()
         except EosError as err:
             raise UpdateFailed(f"EOS not reachable: {err}") from err
+        await self._async_apply_control(plan)
         return EosData(plan=plan, solution=solution)
+
+    async def _async_apply_control(self, plan: dict[str, Any] | None) -> None:
+        """Run the device actions the user enabled. Errors are logged, never raised."""
+        options = dict(self.config_entry.options)
+        if not options.get("control_enabled"):
+            return
+        mode = active_mode(plan, dt_util.now())
+        select_entity = options.get(CONF_CONTROL_MODE_SELECT) or ""
+        state = self.hass.states.get(select_entity) if select_entity else None
+        select_state = state.state if state else None
+
+        for domain, service, data in decide_actions(mode, self._last_mode, options, select_state):
+            try:
+                await self.hass.services.async_call(domain, service, data, blocking=True)
+            except HomeAssistantError as err:
+                _LOGGER.warning("Device control %s.%s failed: %s", domain, service, err)
+        if mode is not None:
+            self._last_mode = mode
