@@ -83,7 +83,8 @@ class EosHaPanel extends HTMLElement {
       await this._loadSettings(); await this._loadOverview();
     } catch (e) {
       const body = e.body || {};
-      this._msg = `Nicht gespeichert: ${body.message || e.message || e}`;
+      const text = body.message || e.message || String(e);
+      this._msg = text.startsWith("Gespeichert") ? text : `Nicht gespeichert: ${text}`;
     }
     this._busy = false; this._render();
   }

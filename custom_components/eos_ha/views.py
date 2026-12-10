@@ -15,6 +15,7 @@ from .const import CONF_BATTERY, DOMAIN, CONF_PUSHED
 from .eos_config import build_config_writes
 from .parse import series_rows
 from .settings import read_settings, validate_settings
+from .sync import async_sync_forecasts
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -100,12 +101,21 @@ class EosSettingsView(HomeAssistantView):
                 step = time.monotonic()
                 await api.put_config(path, value)
                 _LOGGER.info("EOS save: PUT %s took %.2fs", path, time.monotonic() - step)
+            # Changing the PV provider or planes makes EOS drop the imported forecast,
+            # so push Solcast and tariff data again before planning.
+            step = time.monotonic()
+            try:
+                await async_sync_forecasts(hass, entry, api)
+            except ValueError as err:
+                _LOGGER.warning("EOS save: forecast sync skipped: %s", err)
+            _LOGGER.info("EOS save: forecast sync took %.2fs", time.monotonic() - step)
             step = time.monotonic()
             await api.run()
             _LOGGER.info("EOS save: run took %.2fs", time.monotonic() - step)
         except EosError as err:
             _LOGGER.warning("Settings saved, but EOS did not accept them: %s", err)
             return self.json_message(f"Gespeichert, aber EOS hat abgelehnt: {err}", status_code=502)
+
         step = time.monotonic()
         await coordinator.async_request_refresh()
         _LOGGER.info(
