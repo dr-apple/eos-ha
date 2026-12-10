@@ -218,10 +218,14 @@ class EosEvView(HomeAssistantView):
         if entry is None:
             return self.json_message("EOS is not set up", status_code=503)
         try:
-            clean = clean_ev(await request.json())
+            payload = await request.json()
+            _LOGGER.info("EV save received: ev_enabled=%r", payload.get("ev_enabled"))
+            clean = clean_ev(payload)
         except ValueError as err:
+            _LOGGER.warning("EV save rejected: %s", err)
             return self.json_message(str(err), status_code=400)
         hass.config_entries.async_update_entry(entry, options={**entry.options, **clean})
+        _LOGGER.info("EV save stored: ev_enabled=%r", entry.options.get("ev_enabled"))
         try:
             await async_sync_forecasts(hass, entry, coordinator.api)
             await coordinator.api.run()
