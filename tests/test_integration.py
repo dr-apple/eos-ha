@@ -192,7 +192,7 @@ async def test_setup_creates_summary_and_device_sensors(hass: HomeAssistant, eos
 
     costs = hass.states.get("sensor.eos_plan_total_costs")
     assert costs is not None
-    assert float(costs.state) == pytest.approx(0.782986724253792)
+    assert float(costs.state) == pytest.approx(0.78)
 
     losses = hass.states.get("sensor.eos_plan_losses")
     assert losses is not None

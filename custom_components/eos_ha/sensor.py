@@ -37,6 +37,12 @@ class EosSummaryDescription(SensorEntityDescription):
     value_fn: Callable[[dict[str, Any] | None, dict[str, Any] | None], Any]
 
 
+def _eur(sol: dict[str, Any] | None, key: str) -> float | None:
+    """Return a EUR amount rounded to cents, or None if EOS has no value."""
+    value = (sol or {}).get(key)
+    return round(value, 2) if isinstance(value, (int, float)) else None
+
+
 SUMMARY_SENSORS: tuple[EosSummaryDescription, ...] = (
     EosSummaryDescription(
         key="plan_generated",
@@ -55,14 +61,16 @@ SUMMARY_SENSORS: tuple[EosSummaryDescription, ...] = (
         translation_key="total_costs",
         native_unit_of_measurement="EUR",
         state_class=SensorStateClass.TOTAL,
-        value_fn=lambda plan, sol: (sol or {}).get("total_costs_amt"),
+        suggested_display_precision=2,
+        value_fn=lambda plan, sol: _eur(sol, "total_costs_amt"),
     ),
     EosSummaryDescription(
         key="total_revenues",
         translation_key="total_revenues",
         native_unit_of_measurement="EUR",
         state_class=SensorStateClass.TOTAL,
-        value_fn=lambda plan, sol: (sol or {}).get("total_revenues_amt"),
+        suggested_display_precision=2,
+        value_fn=lambda plan, sol: _eur(sol, "total_revenues_amt"),
     ),
     EosSummaryDescription(
         key="total_losses",
