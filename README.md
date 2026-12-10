@@ -30,6 +30,46 @@ Sie liest den Plan über die REST-API von EOS aus und stellt ihn als Entitäten 
 - Ein laufender EOS-Server, z. B. das Add-on oder ein Docker-Container (Port 8503).
 - Home Assistant 2024.8 oder neuer.
 
+## Einrichtung Schritt für Schritt
+
+Der Assistent führt durch alle Angaben. Du kannst jeden Schritt mit „Weiter“ bestätigen, die Vorgaben passen für die meisten Anlagen. Am Ende steht eine Zusammenfassung, erst dann werden die Werte in EOS geschrieben.
+
+| Schritt | Feld | Bedeutung | Vorgabe |
+|---|---|---|---|
+| 1 EOS-Server | Host, Port | Adresse des EOS-Servers. Die Verbindung wird sofort geprüft. | Port 8503 |
+| 2 Standort | Breitengrad, Längengrad | Für Sonnenstand und Wetter. | Standort aus Home Assistant |
+| 3 PV-Fläche | Peakleistung (kWp) | Leistung des Moduls oder der Gruppe (DC) | 5 |
+| | Neigung (°) | 0 = waagerecht, 90 = senkrecht | 30 |
+| | Ausrichtung (°) | 180 = Süd, 90 = Ost, 270 = West | 180 |
+| | AC-Leistung Wechselrichter (W) | Maximale Leistung, die der Wechselrichter abgibt | 5000 |
+| | Weitere PV-Fläche | Für jede weitere Dachfläche oder Ausrichtung einmal wiederholen | aus |
+| 4 Akku | Kapazität (Wh) | 0 = kein Akku | 10000 |
+| | Max. Ladeleistung / Entladeleistung (W) | Grenzen des Akkus | je 5000 |
+| | Mindest- / Maximal-Ladestand (%) | Der Akku wird nicht unter bzw. über diese Grenzen gefahren | 10 / 100 |
+| | Max. AC-Ladeleistung aus dem Netz (W) | Wie stark der Akku aus dem Netz geladen werden darf | 3000 |
+| 5 Strompreis | Strompreis-Quelle | Börsenpreis (Energy-Charts oder Akkudoktor), fester Preis oder §14a-Tarif aus Home Assistant | Energy-Charts |
+| | Fester Strompreis (€/kWh) | Nur bei „Fester Strompreis“ | 0,30 |
+| | Einspeisevergütung (€/kWh) | Vergütung für eingespeisten Strom | 0,08 |
+| 5a §14a-Tarif | Arbeitspreis-Helfer | Helfer mit dem Arbeitspreis in €/kWh (ohne Netzentgelt-Anteil HT) | `input_number.aktueller_strom_arbeitspreis_pro_kwh` |
+| | Netzentgelt HT / ST / NT (€/kWh) | Netzentgelte der drei Stufen. Nur für Winter (Okt–Mär) gelten HT 18–22 Uhr und NT 0–6 Uhr. | 0,0878 / 0,0670 / 0,0182 |
+| 5b PV-Prognose | Solcast aus Home Assistant nutzen | Stündlich werden die Solcast-Werte an EOS übergeben. | aktiv |
+| | Solcast-Sensor heute / morgen | Die Solcast-Sensoren mit den Stundenwerten | `sensor.solcast_pv_forecast_prognose_heute` / `…_morgen` |
+| 6 Verbrauch | Jahresverbrauch (kWh) | Ohne Wärmepumpe und E-Auto, sofern du keine Messwerte einspielst | 3500 |
+| 7 Zusammenfassung | | Prüfen und „Absenden“ | |
+
+Hinweise:
+
+- Der Schritt „§14a-Tarif“ erscheint nur, wenn du „§14a-Tarif aus Home Assistant“ wählst. Die Solcast-Auswahl kommt danach.
+- Die PV-Flächen musst du in EOS nicht separat pflegen. Die Summe der AC-Leistungen legt die Wechselrichter-Grenze fest.
+- Änderungen in der EOS-Oberfläche bleiben nach dem Neustart erhalten, weil der Assistent nur einmal schreibt.
+- Eine Einrichtung kannst du jederzeit zurücksetzen, indem du die Integration entfernst und neu hinzufügst.
+
+Nach der Einrichtung:
+
+1. Warte etwa eine Minute. Die Sensoren „Plan erstellt“ und „Plan gültig bis“ sollten Werte zeigen.
+2. Bei Solcast werden die Werte stündlich aktualisiert (5 Minuten nach der vollen Stunde).
+3. Hat EOS keinen Plan, prüfe unter Einstellungen → System → Protokolle die Meldungen von „eos_ha“.
+
 ## Installation über HACS
 
 1. HACS → Integrationen → Menü → Benutzerdefinierte Repositories → dieses Repository als Typ „Integration“ hinzufügen.
@@ -51,7 +91,7 @@ Stündlich (5 Minuten nach der vollen Stunde) und einmal beim Start übernimmt d
 ## Hinweise
 
 - Diese Integration steuert keine Geräte. Sie zeigt den Plan an und kann die Optimierung starten. Umsetzen müssen Automationen.
-- Getestet gegen EOS `0.4.0rc5` mit einer synthetischen Konfiguration (1 Akku, 1 Wechselrichter, 24-h-Horizont). Auf realer Hardware noch nicht geprüft.
+- Getestet gegen EOS `0.4.0rc5` mit einer synthetischen Konfiguration (1 Akku, 1 Wechselrichter, 24-h-Horizont) und seit 10.12.2026 im Betrieb mit einer echten Anlage (4 PV-Flächen, Solcast, §14a-Tarif).
 
 ## Entwicklung
 
