@@ -30,7 +30,7 @@
       },
       "battery": {
         "title": "Akku und Wechselrichter",
-        "description": "Akku-Kapazität in Wh. {no_battery}. Verschleißkosten: Jeder Lade- und Entladezyklus kostet den Akku etwas Lebensdauer. Vorgabe 0,04 €/kWh ist eine Schätzung; ohne Verschleiß würde EOS auch kleine Gewinne mitnehmen, die sich nicht lohnen. Zwangsladung: Der Plan darf den Akku über den Huawei-Dienst aus dem Netz laden lassen (nur mit dieser Option aktiv).",
+        "description": "Akku-Kapazität in Wh. {no_battery}. Verschleißkosten: Jeder Lade- und Entladezyklus kostet den Akku etwas Lebensdauer. Vorgabe 0,10 €/kWh: Darunter lohnt sich das Nachladen aus dem Netz meist nicht.",
         "data": {
           "capacity_wh": "Kapazität (Wh)",
           "max_charge_w": "Max. Ladeleistung (W)",
@@ -38,9 +38,7 @@
           "min_soc": "Mindest-Ladestand (%)",
           "max_soc": "Maximal-Ladestand (%)",
           "inverter_ac_charge_w": "Max. AC-Ladeleistung aus dem Netz (W)",
-          "wear_cost_eur_kwh": "Verschleißkosten Akku (€ pro kWh Durchsatz)",
-          "control_forced_enabled": "Akku über Huawei aus dem Netz laden, wenn der Plan es verlangt",
-          "control_forced_device": "Huawei-Batterie (Gerät)"
+          "wear_cost_eur_kwh": "Verschleißkosten Akku (€ pro kWh Durchsatz)"
         }
       },
       "prices": {

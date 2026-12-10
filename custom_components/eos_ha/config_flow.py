@@ -205,13 +205,6 @@ class EosConfigFlow(ConfigFlow, domain=DOMAIN):
                     "max_soc": user_input["max_soc"],
                     CONF_WEAR_COST: user_input[CONF_WEAR_COST],
                 }
-                forced = bool(user_input[CONF_CONTROL_FORCED_ENABLED])
-                self._control = {
-                    CONF_CONTROL_ENABLED: forced,
-                    CONF_CONTROL_FORCED_ENABLED: forced,
-                }
-                if user_input.get(CONF_CONTROL_FORCED_DEVICE):
-                    self._control[CONF_CONTROL_FORCED_DEVICE] = user_input[CONF_CONTROL_FORCED_DEVICE]
             else:
                 self._data[CONF_BATTERY] = None
             return await self.async_step_prices()
@@ -240,10 +233,6 @@ class EosConfigFlow(ConfigFlow, domain=DOMAIN):
                     ),
                     vol.Required(CONF_WEAR_COST, default=DEFAULT_WEAR_COST): vol.All(
                         vol.Coerce(float), vol.Range(0, 1)
-                    ),
-                    vol.Required(CONF_CONTROL_FORCED_ENABLED, default=False): BooleanSelector(),
-                    vol.Optional(CONF_CONTROL_FORCED_DEVICE): DeviceSelector(
-                        DeviceSelectorConfig(integration=HUAWEI_DOMAIN)
                     ),
                 }
             ),

@@ -65,7 +65,7 @@ EOS_MODE_FORCED_CHARGE = "FORCED_CHARGE"
 # Battery wear cost (version 0.4.0): EUR per kWh throughput, written to EOS so it
 # only charges from the grid when the price gain beats the wear.
 CONF_WEAR_COST = "wear_cost_eur_kwh"
-DEFAULT_WEAR_COST = 0.04
+DEFAULT_WEAR_COST = 0.10
 
 # Huawei forced charge via huawei_solar services (version 0.4.0), opt-in.
 CONF_CONTROL_FORCED_ENABLED = "control_forced_enabled"
