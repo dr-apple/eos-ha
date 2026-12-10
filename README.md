@@ -146,3 +146,14 @@ Im Panel gibt es den Tab **Steuerung**. Dort stellst du ein, was EOS umsetzen da
 - **Pro Bereich ein Schalter „Automatisch“:** Aus heißt, die Integration zeigt nur einen Vorschlag im Plan-Tab und schaltet nichts.
 
 Die Steuerung ist standardmäßig aus.
+
+## Tesla-Ladeplanung (ab 0.7.0, optional)
+
+Im Tab **Steuerung** gibt es den Bereich **Tesla (Ladeplanung)**. Dort stellst du ein:
+
+- Akkugröße (nutzbar, kWh), Ziel-Ladestand und Abfahrtszeit.
+- Ziel-Modus: Ziel-SoC bis zur Abfahrt, nur Ziel-SoC oder nur Abfahrt (voll bis dahin).
+- Ladequelle: PV-Überschuss, Netzstrom in günstigen Zeiten oder beides.
+- Ladestand-Sensor (Standard `sensor.snow_battery`) und Ladelimit-Entität (Standard `number.snow_charge_limit`).
+
+Beim Speichern schickt die Integration das Auto und seinen aktuellen Ladestand an EOS und berechnet neu. Das Ladelimit wird noch nicht gesetzt, das folgt im nächsten Schritt.

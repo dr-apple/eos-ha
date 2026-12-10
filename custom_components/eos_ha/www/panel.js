@@ -11,6 +11,7 @@ class EosHaPanel extends HTMLElement {
     this._overview = null;
     this._settings = null;
     this._control = null;
+    this._ev = null;
     this._msg = "";
     this._busy = false;
   }
@@ -22,7 +23,7 @@ class EosHaPanel extends HTMLElement {
 
   async _loadAll() {
     this._loaded = true;
-    await Promise.all([this._loadOverview(), this._loadSettings(), this._loadControl()]);
+    await Promise.all([this._loadOverview(), this._loadSettings(), this._loadControl(), this._loadEv()]);
   }
 
   async _call(method, path, body) {
@@ -99,7 +100,71 @@ class EosHaPanel extends HTMLElement {
       </div>
       <label class="row"><input id="c_forced_auto" type="checkbox" ${yes(c.control_forced_auto)}> Automatisch laden (sonst nur Vorschlag)</label>
       <label class="row"><input id="c_stop_after" type="checkbox" ${yes(c.control_stop_after_forced)}> Nach Zwangsladung den Stopp-Knopf drücken</label>
-      <button id="c_save" class="primary" ${this._busy ? "disabled" : ""}>Steuerung speichern</button>`;
+      <button id="c_save" class="primary" ${this._busy ? "disabled" : ""}>Steuerung speichern</button>
+      ${this._evBlock()}`;
+  }
+
+  async _loadEv() {
+    try { this._ev = await this._call("GET", "eos_ha/ev"); }
+    catch (e) { this._msg = `Tesla-Einstellungen konnten nicht geladen werden: ${e.message || e}`; }
+    this._render();
+  }
+
+  _readEv() {
+    const q = (sel) => this.shadowRoot.querySelector(sel);
+    return {
+      ev_enabled: q("#e_enabled").checked,
+      ev_capacity_kwh: q("#e_capacity").value,
+      ev_mode: q("#e_mode").value,
+      ev_target_soc: q("#e_target").value,
+      ev_departure: q("#e_departure").value,
+      ev_source: q("#e_source").value,
+      ev_soc_entity: q("#e_soc").value,
+      ev_limit_entity: q("#e_limit").value,
+    };
+  }
+
+  async _saveEv() {
+    this._busy = true; this._msg = "Speichere Tesla-Einstellungen …"; this._render();
+    try {
+      await this._call("POST", "eos_ha/ev", this._readEv());
+      this._msg = "Tesla-Einstellungen gespeichert und neu berechnet.";
+      await this._loadEv(); await this._loadOverview();
+    } catch (e) {
+      const body = e.body || {};
+      const text = body.message || e.message || String(e);
+      this._msg = text.startsWith("Gespeichert") ? text : `Nicht gespeichert: ${text}`;
+    }
+    this._busy = false; this._render();
+  }
+
+  _evBlock() {
+    const v = this._ev;
+    if (!v) return "<p>Tesla-Einstellungen werden geladen …</p>";
+    const opt = (value, label, current) => `<option value="${value}" ${value === current ? "selected" : ""}>${label}</option>`;
+    return `
+      <h3>Tesla (Ladeplanung)</h3>
+      <label class="row"><input id="e_enabled" type="checkbox" ${v.ev_enabled ? "checked" : ""}> Auto in die Planung aufnehmen</label>
+      <div class="grid">
+        <label>Akku nutzbar kWh<input id="e_capacity" type="number" step="1" value="${esc(v.ev_capacity_kwh)}"></label>
+        <label>Ziel-Ladestand %<input id="e_target" type="number" value="${esc(v.ev_target_soc)}"></label>
+        <label>Abfahrt<input id="e_departure" type="time" value="${esc(v.ev_departure)}"></label>
+        <label>Ziel-Modus<select id="e_mode">
+          ${opt("target_departure", "Ziel-SoC bis Abfahrt", v.ev_mode)}
+          ${opt("target_only", "Nur Ziel-SoC", v.ev_mode)}
+          ${opt("departure_only", "Nur Abfahrt (voll bis dahin)", v.ev_mode)}
+        </select></label>
+        <label>Ladequelle<select id="e_source">
+          ${opt("pv", "Nur PV-Überschuss", v.ev_source)}
+          ${opt("grid", "Netzstrom in günstigen Zeiten", v.ev_source)}
+          ${opt("both", "Beides", v.ev_source)}
+        </select></label>
+      </div>
+      <div class="grid">
+        <label>Ladestand-Sensor<input id="e_soc" type="text" value="${esc(v.ev_soc_entity)}"></label>
+        <label>Ladelimit-Entität<input id="e_limit" type="text" value="${esc(v.ev_limit_entity)}"></label>
+      </div>
+      <button id="e_save" class="primary" ${this._busy ? "disabled" : ""}>Tesla-Einstellungen speichern</button>`;
   }
 
   async _run() {
@@ -255,6 +320,8 @@ class EosHaPanel extends HTMLElement {
     this.shadowRoot.querySelectorAll("nav button").forEach((btn) => btn.addEventListener("click", () => { this._tab = btn.dataset.tab; this._render(); }));
     this.shadowRoot.querySelector("#refresh").addEventListener("click", () => this._loadAll());
     this.shadowRoot.querySelector("#run").addEventListener("click", () => this._run());
+    const esave = this.shadowRoot.querySelector("#e_save");
+    if (esave) esave.addEventListener("click", () => this._saveEv());
     const csave = this.shadowRoot.querySelector("#c_save");
     if (csave) csave.addEventListener("click", () => this._saveControl());
     const save = this.shadowRoot.querySelector("#save");

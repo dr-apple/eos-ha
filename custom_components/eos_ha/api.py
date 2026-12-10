@@ -69,6 +69,13 @@ class EosApi:
         """Import a forecast or price series, e.g. provider 'PVForecastImport'."""
         await self._request("PUT", f"/v1/prediction/import/{provider}", json_body=body)
 
+    async def put_measurement(self, key: str, value: float, when_iso: str) -> None:
+        """Write one measured value, e.g. key 'ev1-soc-factor' with value 0.42."""
+        from urllib.parse import urlencode
+
+        query = urlencode({"datetime": when_iso, "key": key, "value": value})
+        await self._request("PUT", f"/v1/measurement/value?{query}")
+
     async def run(self) -> dict[str, Any] | None:
         """Start an optimization run and return the resulting plan."""
         return await self._request(

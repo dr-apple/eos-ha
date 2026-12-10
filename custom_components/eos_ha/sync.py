@@ -49,6 +49,11 @@ async def async_sync_forecasts(hass: HomeAssistant, entry: ConfigEntry, api: Eos
     start = floor_to_hour(dt_util.now())
     pushed = False
 
+    options = dict(entry.options)
+    if options.get("ev_enabled"):
+        await _push_ev(hass, options, api)
+        pushed = True
+
     if data.get(CONF_PV_SOURCE) == PV_SOLCAST:
         lists = [
             _hourly_attribute(hass, data.get(CONF_SOLCAST_TODAY, DEFAULT_SOLCAST_TODAY)),
@@ -102,3 +107,23 @@ async def async_sync_and_plan(hass: HomeAssistant, entry: ConfigEntry, api: EosA
             await api.run()
         except EosError as err:
             _LOGGER.warning("EOS planning after sync failed: %s", err)
+
+
+async def _push_ev(hass: HomeAssistant, options: dict[str, Any], api: EosApi) -> None:
+    """Send the car's settings and its current state of charge to EOS."""
+    from .ev import EV_DEVICE_ID, build_ev_config
+
+    now = dt_util.now()
+    soc_state = hass.states.get(options.get("ev_soc_entity", ""))
+    soc: float | None = None
+    if soc_state and soc_state.state not in ("unknown", "unavailable"):
+        try:
+            soc = float(soc_state.state)
+        except ValueError:
+            soc = None
+    if soc is None:
+        _LOGGER.warning("EV state of charge unknown (%s); EV not planned", options.get("ev_soc_entity"))
+        return
+    config = build_ev_config(options, now, soc)
+    await api.put_config("devices/electric_vehicles", [config])
+    await api.put_measurement(f"{EV_DEVICE_ID}-soc-factor", round(soc / 100, 3), now.isoformat())

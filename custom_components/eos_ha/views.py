@@ -193,6 +193,44 @@ class EosControlView(HomeAssistantView):
         return self.json({"saved": True})
 
 
+class EosEvView(HomeAssistantView):
+    """Tesla planning settings. Saving pushes the car to EOS and plans again."""
+
+    url = "/api/eos_ha/ev"
+    name = "api:eos_ha:ev"
+    requires_auth = True
+
+    async def get(self, request):  # type: ignore[no-untyped-def]
+        from .ev import DEFAULT_EV
+
+        hass: HomeAssistant = request.app["hass"]
+        entry, _coordinator = _first_coordinator(hass)
+        if entry is None:
+            return self.json_message("EOS is not set up", status_code=503)
+        return self.json({key: entry.options.get(key, value) for key, value in DEFAULT_EV.items()})
+
+    async def post(self, request):  # type: ignore[no-untyped-def]
+        from .ev import clean_ev
+        from .sync import async_sync_forecasts
+
+        hass: HomeAssistant = request.app["hass"]
+        entry, coordinator = _first_coordinator(hass)
+        if entry is None:
+            return self.json_message("EOS is not set up", status_code=503)
+        try:
+            clean = clean_ev(await request.json())
+        except ValueError as err:
+            return self.json_message(str(err), status_code=400)
+        hass.config_entries.async_update_entry(entry, options={**entry.options, **clean})
+        try:
+            await async_sync_forecasts(hass, entry, coordinator.api)
+            await coordinator.api.run()
+        except EosError as err:
+            return self.json_message(f"Gespeichert, aber EOS hat abgelehnt: {err}", status_code=502)
+        await coordinator.async_request_refresh()
+        return self.json({"saved": True})
+
+
 class EosRunView(HomeAssistantView):
     """Start an optimization run now."""
 
@@ -213,4 +251,4 @@ class EosRunView(HomeAssistantView):
         return self.json({"ran": True})
 
 
-VIEWS: tuple[type[HomeAssistantView], ...] = (EosOverviewView, EosSettingsView, EosControlView, EosRunView)
+VIEWS: tuple[type[HomeAssistantView], ...] = (EosOverviewView, EosSettingsView, EosControlView, EosEvView, EosRunView)
