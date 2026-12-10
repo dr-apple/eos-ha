@@ -34,7 +34,7 @@ def _register_eos(mock, *, put_fail_path: str | None = None) -> None:
     if put_fail_path:
         mock.put(f"{BASE}/v1/config/{put_fail_path}", status=400, json={"detail": "refused"})
     mock.put(re.compile(re.escape(f"{BASE}/v1/config/") + r".*"), json={})
-    mock.put(re.compile(re.escape(f"{BASE}/v1/prediction/import/") + r".*"), json={})
+    mock.put(re.compile(re.escape(f"{BASE}/v1/prediction/import/") + r".*"), text="")
 
 
 @pytest.fixture

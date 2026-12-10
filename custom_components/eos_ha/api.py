@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 from typing import Any
 
 import aiohttp
@@ -40,7 +42,10 @@ class EosApi:
                     except (aiohttp.ContentTypeError, ValueError):
                         detail = await response.text()
                     raise EosError(f"HTTP {response.status}: {detail}")
-                return await response.json()
+                body = await response.read()
+                if not body:
+                    return None  # e.g. empty body from PUT imports
+                return json.loads(body)
         except (aiohttp.ClientError, OSError, TimeoutError) as err:
             raise EosError(str(err)) from err
 

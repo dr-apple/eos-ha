@@ -7,6 +7,7 @@ import logging
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_track_time_change
@@ -69,9 +70,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             await async_sync_and_plan(hass, entry, api)
 
         entry.async_on_unload(async_track_time_change(hass, _hourly, minute=5, second=0))
-        entry.async_create_background_task(
-            hass, async_sync_and_plan(hass, entry, api), "eos_ha_initial_sync"
-        )
+        async def _initial(_event=None) -> None:  # type: ignore[no-untyped-def]
+            await async_sync_and_plan(hass, entry, api)
+
+        # Solcast sensors may not exist yet during startup: wait for HA to start.
+        if hass.is_running:
+            entry.async_create_background_task(hass, _initial(), "eos_ha_initial_sync")
+        else:
+            hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _initial)
     return True
 
 
