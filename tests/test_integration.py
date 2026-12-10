@@ -289,3 +289,49 @@ async def test_sync_pushes_solcast_pv_and_tariff_prices(hass: HomeAssistant, eos
     urls = [str(c[1]) for c in imports]
     assert f"{BASE}/v1/prediction/import/PVForecastImport" in urls
     assert f"{BASE}/v1/prediction/import/ElecPriceImport" in urls
+
+
+async def test_panel_overview_and_settings_views(hass: HomeAssistant, eos_mock, hass_client) -> None:
+    entry = _entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    client = await hass_client()
+
+    overview = await client.get("/api/eos_ha/overview")
+    assert overview.status == 200
+    body = await overview.json()
+    assert "rows" in body and "instructions" in body
+
+    settings = await client.get("/api/eos_ha/settings")
+    assert settings.status == 200
+    assert "planes" in await settings.json()
+
+
+async def test_settings_post_rejects_bad_input_and_saves_good(hass: HomeAssistant, eos_mock, hass_client) -> None:
+    entry = _entry()
+    entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        entry, data={**entry.data, "latitude": 50.1, "longitude": 8.7}
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    client = await hass_client()
+
+    bad = await client.post("/api/eos_ha/settings", json={"planes": []})
+    assert bad.status == 400
+
+    good = {
+        "planes": [{"peakpower": 5, "tilt": 30, "azimuth": 180, "inverter_paco": 5000}],
+        "battery": {"capacity_wh": 10000, "max_charge_w": 5000, "max_discharge_w": 5000,
+                    "min_soc": 10, "max_soc": 100, "wear_cost_eur_kwh": 0.1},
+        "inverter_ac_charge_w": 3000,
+        "price_source": "energycharts",
+        "fixed_price_eur_kwh": 0.3,
+        "feed_in_eur_kwh": 0.08,
+        "annual_consumption_kwh": 5000,
+    }
+    ok = await client.post("/api/eos_ha/settings", json=good)
+    assert ok.status == 200
+    await hass.async_block_till_done()
+    assert entry.data["battery"]["wear_cost_eur_kwh"] == 0.1

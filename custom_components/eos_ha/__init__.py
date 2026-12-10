@@ -32,7 +32,9 @@ from .const import (
 from .coordinator import EosCoordinator
 from .eos_config import build_config_writes
 from .parse import series_rows
+from .panel import async_register_panel
 from .sync import async_sync_and_plan
+from .views import VIEWS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -52,6 +54,9 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     if not hass.services.has_service(DOMAIN, SERVICE_RUN_OPTIMIZATION):
         hass.services.async_register(DOMAIN, SERVICE_RUN_OPTIMIZATION, _run_optimization)
         hass.http.register_view(EosSolutionView())
+        for view in VIEWS:
+            hass.http.register_view(view())
+    await async_register_panel(hass)
     return True
 
 

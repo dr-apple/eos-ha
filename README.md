@@ -127,3 +127,12 @@ uv pip install --python .venv/bin/python pytest-homeassistant-custom-component
 ```
 
 Die Testdaten liegen unter `tests/fixtures/` und stammen aus einem echten EOS-Lauf.
+
+## Panel in der Seitenleiste (ab 0.5.0)
+
+Seit 0.5.0 gibt es in Home Assistant einen Menüpunkt **EOS** in der Seitenleiste.
+
+- **Plan:** Gesamtkosten, Erlöse, Anweisungen und Stundenwerte aus EOS. Der Knopf „Neu berechnen“ startet eine Berechnung.
+- **Einstellungen:** PV-Flächen, Akku, AC-Laden, fester Preis, Einspeisung und Jahresverbrauch. „Speichern und neu berechnen“ prüft die Werte, schreibt sie in die Integration und an EOS.
+
+Die EOS-App wird dafür nicht mehr gebraucht.

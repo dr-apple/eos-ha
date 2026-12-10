@@ -1,0 +1,127 @@
+"""HTTP API for the EOS panel in the sidebar. All views require a logged-in user."""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+from homeassistant.components.http import HomeAssistantView
+from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
+
+from .api import EosError
+from .const import CONF_BATTERY, DOMAIN, CONF_PUSHED
+from .eos_config import build_config_writes
+from .parse import series_rows
+from .settings import read_settings, validate_settings
+
+_LOGGER = logging.getLogger(__name__)
+
+
+def _first_coordinator(hass: HomeAssistant):  # type: ignore[no-untyped-def]
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        if getattr(entry, "runtime_data", None) is not None:
+            return entry, entry.runtime_data
+    return None, None
+
+
+class EosOverviewView(HomeAssistantView):
+    """Plan summary, instructions and hourly rows for the panel."""
+
+    url = "/api/eos_ha/overview"
+    name = "api:eos_ha:overview"
+    requires_auth = True
+
+    async def get(self, request):  # type: ignore[no-untyped-def]
+        hass: HomeAssistant = request.app["hass"]
+        _entry, coordinator = _first_coordinator(hass)
+        if coordinator is None:
+            return self.json_message("EOS is not set up", status_code=503)
+        data = coordinator.data
+        plan = data.plan if data else None
+        solution = data.solution if data else None
+        instructions = [
+            {
+                "time": i.get("execution_time"),
+                "mode": i.get("operation_mode_id"),
+                "factor": i.get("operation_mode_factor"),
+                "actuator": i.get("actuator_id"),
+            }
+            for i in (plan or {}).get("instructions") or []
+        ]
+        return self.json(
+            {
+                "generated_at": (plan or {}).get("generated_at"),
+                "valid_from": (plan or {}).get("valid_from"),
+                "valid_until": (plan or {}).get("valid_until"),
+                "total_costs_amt": (solution or {}).get("total_costs_amt"),
+                "total_revenues_amt": (solution or {}).get("total_revenues_amt"),
+                "total_losses_wh": (solution or {}).get("total_losses_energy_wh"),
+                "instructions": instructions,
+                "rows": series_rows(solution),
+                "now": dt_util.now().isoformat(),
+            }
+        )
+
+
+class EosSettingsView(HomeAssistantView):
+    """Read and change the EOS settings. Writes go to the config entry and to EOS."""
+
+    url = "/api/eos_ha/settings"
+    name = "api:eos_ha:settings"
+    requires_auth = True
+
+    async def get(self, request):  # type: ignore[no-untyped-def]
+        hass: HomeAssistant = request.app["hass"]
+        entry, _coordinator = _first_coordinator(hass)
+        if entry is None:
+            return self.json_message("EOS is not set up", status_code=503)
+        return self.json(read_settings(dict(entry.data)))
+
+    async def post(self, request):  # type: ignore[no-untyped-def]
+        hass: HomeAssistant = request.app["hass"]
+        entry, coordinator = _first_coordinator(hass)
+        if entry is None:
+            return self.json_message("EOS is not set up", status_code=503)
+        try:
+            payload = await request.json()
+            clean = validate_settings(payload)
+        except ValueError as err:
+            return self.json_message(str(err), status_code=400)
+
+        new_data = {**entry.data, **clean}
+        hass.config_entries.async_update_entry(entry, data=new_data)
+
+        api = coordinator.api
+        try:
+            for path, value in build_config_writes(new_data):
+                await api.put_config(path, value)
+            await api.run()
+        except EosError as err:
+            _LOGGER.warning("Settings saved, but EOS did not accept them: %s", err)
+            return self.json_message(f"Gespeichert, aber EOS hat abgelehnt: {err}", status_code=502)
+        await coordinator.async_request_refresh()
+        return self.json({"saved": True, "pushed": new_data.get(CONF_PUSHED, False)})
+
+
+class EosRunView(HomeAssistantView):
+    """Start an optimization run now."""
+
+    url = "/api/eos_ha/run"
+    name = "api:eos_ha:run"
+    requires_auth = True
+
+    async def post(self, request):  # type: ignore[no-untyped-def]
+        hass: HomeAssistant = request.app["hass"]
+        _entry, coordinator = _first_coordinator(hass)
+        if coordinator is None:
+            return self.json_message("EOS is not set up", status_code=503)
+        try:
+            await coordinator.api.run()
+        except EosError as err:
+            return self.json_message(f"EOS-Berechnung fehlgeschlagen: {err}", status_code=502)
+        await coordinator.async_request_refresh()
+        return self.json({"ran": True})
+
+
+VIEWS: tuple[type[HomeAssistantView], ...] = (EosOverviewView, EosSettingsView, EosRunView)
