@@ -1,0 +1,63 @@
+"""Minimal async client for the EOS REST API."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import aiohttp
+
+from .const import RUN_TIMEOUT
+
+
+class EosError(Exception):
+    """Raised when EOS cannot be reached or returns an error."""
+
+
+class EosApi:
+    """Talk to one EOS server."""
+
+    def __init__(self, session: aiohttp.ClientSession, base_url: str) -> None:
+        self._session = session
+        self._base = base_url.rstrip("/")
+
+    async def _request(
+        self, method: str, path: str, *, timeout: float = 20, json_body: Any = None
+    ) -> Any:
+        url = f"{self._base}{path}"
+        try:
+            async with self._session.request(
+                method,
+                url,
+                json=json_body,
+                timeout=aiohttp.ClientTimeout(total=timeout),
+            ) as response:
+                if response.status == 404:
+                    return None
+                if response.status >= 400:
+                    try:
+                        problem = await response.json()
+                        detail = problem.get("detail") or problem.get("title")
+                    except (aiohttp.ContentTypeError, ValueError):
+                        detail = await response.text()
+                    raise EosError(f"HTTP {response.status}: {detail}")
+                return await response.json()
+        except (aiohttp.ClientError, OSError, TimeoutError) as err:
+            raise EosError(str(err)) from err
+
+    async def health(self) -> dict[str, Any]:
+        """Return the health document, raises EosError if EOS is not reachable."""
+        return await self._request("GET", "/v1/health")
+
+    async def plan(self) -> dict[str, Any] | None:
+        """Latest energy management plan, None if no plan exists yet."""
+        return await self._request("GET", "/v1/energy-management/plan")
+
+    async def solution(self) -> dict[str, Any] | None:
+        """Latest optimization solution, None if none exists yet."""
+        return await self._request("GET", "/v1/energy-management/optimization/solution")
+
+    async def run(self) -> dict[str, Any] | None:
+        """Start an optimization run and return the resulting plan."""
+        return await self._request(
+            "POST", "/v1/energy-management/run", timeout=RUN_TIMEOUT, json_body={}
+        )

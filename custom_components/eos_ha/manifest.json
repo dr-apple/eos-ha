@@ -1,0 +1,13 @@
+{
+  "domain": "eos_ha",
+  "name": "Akkudoktor EOS",
+  "codeowners": ["@dr-apple"],
+  "config_flow": true,
+  "dependencies": ["http"],
+  "documentation": "https://github.com/dr-apple/eos-ha",
+  "issue_tracker": "https://github.com/dr-apple/eos-ha/issues",
+  "iot_class": "local_polling",
+  "integration_type": "service",
+  "requirements": [],
+  "version": "0.1.0"
+}

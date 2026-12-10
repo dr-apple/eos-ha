@@ -1,0 +1,3 @@
+run_optimization:
+  name: Optimierung starten
+  description: Startet im EOS-Server eine neue Optimierung und lädt danach den Plan neu.

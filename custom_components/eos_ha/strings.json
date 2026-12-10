@@ -1,0 +1,36 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "EOS-Server verbinden",
+        "description": "Adresse des EOS-Servers, z. B. der Add-on-Host oder ein Docker-Container.",
+        "data": {
+          "host": "Host",
+          "port": "Port"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "EOS-Server nicht erreichbar. Host, Port und Netzwerk prüfen."
+    },
+    "abort": {
+      "already_configured": "Dieser EOS-Server ist bereits eingerichtet."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "plan_generated": {"name": "Plan erstellt"},
+      "plan_valid_until": {"name": "Plan gültig bis"},
+      "total_costs": {"name": "Gesamtkosten Plan"},
+      "total_revenues": {"name": "Gesamterlöse Plan"},
+      "total_losses": {"name": "Verluste Plan"},
+      "device_mode": {"name": "{device} Betriebsmodus"}
+    }
+  },
+  "services": {
+    "run_optimization": {
+      "name": "Optimierung starten",
+      "description": "Startet im EOS-Server eine neue Optimierung und lädt danach den Plan neu."
+    }
+  }
+}
