@@ -2,7 +2,7 @@
 
 Custom-Integration, die den Optimierungsplan des [Akkudoktor-EOS](https://github.com/Akkudoktor-EOS/EOS)-Servers in Home Assistant sichtbar macht.
 
-Sie liest den Plan über die REST-API von EOS aus und stellt ihn als Entitäten bereit. Die Anzeige als Diagramm übernimmt die Karte [eos-karte](../eos-karte).
+Sie liest den Plan über die REST-API von EOS aus und stellt ihn als Entitäten bereit. Die Anzeige als Diagramm übernimmt die Karte [eos-karte](https://github.com/dr-apple/eos-karte).
 
 ## Funktionen
 
