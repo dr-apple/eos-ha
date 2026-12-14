@@ -71,3 +71,9 @@ DEFAULT_WEAR_COST = 0.10
 CONF_CONTROL_FORCED_ENABLED = "control_forced_enabled"
 CONF_CONTROL_FORCED_DEVICE = "control_forced_device"
 HUAWEI_DOMAIN = "huawei_solar"
+
+# Home battery state of charge (version 0.7.2): sent to EOS with every sync so it
+# does not plan the battery as empty. Override with the "battery_soc_entity" option.
+CONF_BATTERY_SOC_ENTITY = "battery_soc_entity"
+DEFAULT_BATTERY_SOC_ENTITY = "sensor.batteries_batterieladung"
+BATTERY_SOC_KEY = "battery1-soc-factor"

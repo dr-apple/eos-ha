@@ -11,6 +11,10 @@ from homeassistant.util import dt as dt_util
 
 from .api import EosApi, EosError
 from .const import (
+    BATTERY_SOC_KEY,
+    CONF_BATTERY,
+    CONF_BATTERY_SOC_ENTITY,
+    DEFAULT_BATTERY_SOC_ENTITY,
     CONF_NNE_HT,
     CONF_NNE_NT,
     CONF_NNE_ST,
@@ -50,6 +54,8 @@ async def async_sync_forecasts(hass: HomeAssistant, entry: ConfigEntry, api: Eos
     pushed = False
 
     options = dict(entry.options)
+    if await async_push_battery_soc(hass, entry, api):
+        pushed = True
     if options.get("ev_enabled"):
         await _push_ev(hass, options, api)
         pushed = True
@@ -93,6 +99,27 @@ async def async_sync_forecasts(hass: HomeAssistant, entry: ConfigEntry, api: Eos
             pushed = True
 
     return pushed
+
+
+async def async_push_battery_soc(hass: HomeAssistant, entry: ConfigEntry, api: EosApi) -> bool:
+    """Send the home battery's state of charge to EOS. Returns True if it was sent."""
+    if not entry.data.get(CONF_BATTERY):
+        return False
+    entity_id = entry.options.get(CONF_BATTERY_SOC_ENTITY, DEFAULT_BATTERY_SOC_ENTITY)
+    state = hass.states.get(entity_id)
+    if state is None or state.state in ("unknown", "unavailable"):
+        _LOGGER.warning("Battery state of charge unknown (%s); EOS plans without it", entity_id)
+        return False
+    try:
+        soc = float(state.state)
+    except ValueError:
+        _LOGGER.warning("Battery state of charge not a number (%s): %s", entity_id, state.state)
+        return False
+    if not 0 <= soc <= 100:
+        _LOGGER.warning("Battery state of charge out of range (%s): %s", entity_id, soc)
+        return False
+    await api.put_measurement(BATTERY_SOC_KEY, round(soc / 100, 3), dt_util.now().isoformat())
+    return True
 
 
 async def async_sync_and_plan(hass: HomeAssistant, entry: ConfigEntry, api: EosApi) -> None:

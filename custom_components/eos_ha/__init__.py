@@ -33,7 +33,7 @@ from .coordinator import EosCoordinator
 from .eos_config import build_config_writes
 from .parse import series_rows
 from .panel import async_register_panel
-from .sync import async_sync_and_plan
+from .sync import async_push_battery_soc, async_sync_and_plan
 from .views import VIEWS
 
 _LOGGER = logging.getLogger(__name__)
@@ -46,6 +46,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     async def _run_optimization(call: ServiceCall) -> None:
         for coordinator in _coordinators(hass):
             try:
+                await async_push_battery_soc(hass, coordinator.config_entry, coordinator.api)
                 await coordinator.api.run()
             except EosError as err:
                 raise HomeAssistantError(f"EOS optimization failed: {err}") from err
