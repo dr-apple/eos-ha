@@ -65,9 +65,10 @@ class EosHaPanel extends HTMLElement {
   }
 
   async _saveControl() {
+    const payload = this._readControl();
     this._busy = true; this._msg = "Speichere Steuerung …"; this._render();
     try {
-      await this._call("POST", "eos_ha/control", this._readControl());
+      await this._call("POST", "eos_ha/control", payload);
       this._msg = "Steuerung gespeichert.";
       await this._loadControl(); await this._loadOverview();
     } catch (e) {
@@ -125,9 +126,10 @@ class EosHaPanel extends HTMLElement {
   }
 
   async _saveEv() {
+    const payload = this._readEv();
     this._busy = true; this._msg = "Speichere Tesla-Einstellungen …"; this._render();
     try {
-      await this._call("POST", "eos_ha/ev", this._readEv());
+      await this._call("POST", "eos_ha/ev", payload);
       this._msg = "Tesla-Einstellungen gespeichert und neu berechnet.";
       await this._loadEv(); await this._loadOverview();
     } catch (e) {
@@ -203,9 +205,10 @@ class EosHaPanel extends HTMLElement {
   }
 
   async _save() {
+    const payload = this._readForm();
     this._busy = true; this._msg = "Speichere …"; this._render();
     try {
-      await this._call("POST", "eos_ha/settings", this._readForm());
+      await this._call("POST", "eos_ha/settings", payload);
       this._msg = "Gespeichert und neu berechnet.";
       await this._loadSettings(); await this._loadOverview();
     } catch (e) {
