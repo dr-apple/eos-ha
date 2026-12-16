@@ -152,5 +152,5 @@ async def _push_ev(hass: HomeAssistant, options: dict[str, Any], api: EosApi) ->
         _LOGGER.warning("EV state of charge unknown (%s); EV not planned", options.get("ev_soc_entity"))
         return
     config = build_ev_config(options, now, soc)
-    await api.put_config("devices/electric_vehicles", [config])
+    await api.put_config("devices/electric_vehicles", {EV_DEVICE_ID: config})
     await api.put_measurement(f"{EV_DEVICE_ID}-soc-factor", round(soc / 100, 3), now.isoformat())
