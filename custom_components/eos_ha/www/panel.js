@@ -234,7 +234,7 @@ class EosHaPanel extends HTMLElement {
     const o = this._overview;
     if (!o) return "<p>Noch kein Plan. Mit „Neu berechnen“ startest du eine Berechnung.</p>";
     const sugg = (o.suggestions || []).map((x) =>
-      `<li>${esc(x.kind === "forced" ? "Zwangsladung" : "Akku-Modus")}: ${esc(x.service)} ${esc(JSON.stringify(x.data))}</li>`).join("");
+      `<li>${esc({forced: "Zwangsladung", ev_limit: "Ladelimit"}[x.kind] || "Akku-Modus")}: ${esc(x.service)} ${esc(JSON.stringify(x.data))}</li>`).join("");
     const suggBlock = sugg ? `<h3>Vorschläge (nicht automatisch)</h3><ul>${sugg}</ul>` : "";
     const instr = (o.instructions || []).slice(0, 24).map((i) =>
       `<tr><td>${fmtTime(i.time)}</td><td>${esc(i.mode)}</td><td>${fmtNum(i.factor, 1)}</td></tr>`).join("");
