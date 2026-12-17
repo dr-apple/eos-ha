@@ -18,6 +18,7 @@ DEFAULT_EV: dict[str, Any] = {
     "ev_soc_entity": "sensor.snow_battery",
     "ev_limit_entity": "number.snow_charge_limit",
     "ev_max_charge_w": 11000,
+    "ev_limit_auto": False,
 }
 
 
@@ -47,12 +48,38 @@ def clean_ev(payload: dict[str, Any]) -> dict[str, Any]:
     if source not in EV_SOURCES:
         raise ValueError("Ladequelle ungültig")
     out["ev_source"] = source
+    out["ev_limit_auto"] = bool(payload.get("ev_limit_auto"))
     for key in ("ev_soc_entity", "ev_limit_entity"):
         value = str(payload.get(key) or "").strip()
         if not value.startswith(("sensor.", "number.")):
             raise ValueError(f"{key}: Entität fehlt oder ist falsch")
         out[key] = value
     return out
+
+
+def ev_limit_target(options: dict[str, Any]) -> int:
+    """The charge limit the car should have: the target, or 100 % for 'departure_only'."""
+    if options.get("ev_mode") == "departure_only":
+        return 100
+    return int(options.get("ev_target_soc") or DEFAULT_EV["ev_target_soc"])
+
+
+def decide_ev_limit(options: dict[str, Any], current: str | None) -> list[tuple[str, str, dict[str, Any]]]:
+    """Return the number.set_value call that sets the car's charge limit, if it is needed.
+
+    Only when the EV planning is on and the limit entity differs from the target.
+    The coordinator decides whether the call runs or is only suggested.
+    """
+    entity = options.get("ev_limit_entity")
+    if not options.get("ev_enabled") or not entity:
+        return []
+    target = ev_limit_target(options)
+    try:
+        if current is not None and float(current) == target:
+            return []
+    except ValueError:
+        pass
+    return [("number", "set_value", {"entity_id": entity, "value": target})]
 
 
 def next_departure(now: datetime, departure: str) -> datetime:

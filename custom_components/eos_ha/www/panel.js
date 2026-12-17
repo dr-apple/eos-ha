@@ -115,6 +115,7 @@ class EosHaPanel extends HTMLElement {
     const q = (sel) => this.shadowRoot.querySelector(sel);
     return {
       ev_enabled: q("#e_enabled").checked,
+      ev_limit_auto: q("#e_limit_auto").checked,
       ev_capacity_kwh: q("#e_capacity").value,
       ev_mode: q("#e_mode").value,
       ev_target_soc: q("#e_target").value,
@@ -147,6 +148,7 @@ class EosHaPanel extends HTMLElement {
     return `
       <h3>Tesla (Ladeplanung)</h3>
       <label class="row"><input id="e_enabled" type="checkbox" ${v.ev_enabled ? "checked" : ""}> Auto in die Planung aufnehmen</label>
+      <label class="row"><input id="e_limit_auto" type="checkbox" ${v.ev_limit_auto ? "checked" : ""}> Ladelimit automatisch setzen (sonst nur Vorschlag)</label>
       <div class="grid">
         <label>Akku nutzbar kWh<input id="e_capacity" type="number" step="1" value="${esc(v.ev_capacity_kwh)}"></label>
         <label>Ziel-Ladestand %<input id="e_target" type="number" value="${esc(v.ev_target_soc)}"></label>

@@ -50,7 +50,26 @@ class EosCoordinator(DataUpdateCoordinator[EosData]):
         except EosError as err:
             raise UpdateFailed(f"EOS not reachable: {err}") from err
         await self._async_apply_control(plan)
+        await self._async_apply_ev_limit()
         return EosData(plan=plan, solution=solution)
+
+    async def _async_apply_ev_limit(self) -> None:
+        """Set the car's charge limit to the planned target (automatic or suggestion only)."""
+        from .ev import decide_ev_limit
+
+        options = dict(self.config_entry.options)
+        if not options.get("ev_enabled"):
+            return
+        state = self.hass.states.get(options.get("ev_limit_entity") or "")
+        current = state.state if state and state.state not in ("unknown", "unavailable") else None
+        for domain, service, data in decide_ev_limit(options, current):
+            if not options.get("ev_limit_auto", False):
+                self.suggestions.append({"kind": "ev_limit", "domain": domain, "service": service, "data": data})
+                continue
+            try:
+                await self.hass.services.async_call(domain, service, data, blocking=True)
+            except HomeAssistantError as err:
+                _LOGGER.warning("Charge limit %s.%s failed: %s", domain, service, err)
 
     async def _async_apply_control(self, plan: dict[str, Any] | None) -> None:
         """Run the device actions the user enabled. Errors are logged, never raised."""
